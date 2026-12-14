@@ -559,7 +559,7 @@ body.hq-side-hidden .sidebar{display:none;}
   <span class="eyebrow eyebrow-ink" style="margin-bottom:12px;">Navigate the Year</span>
   <div class="tl-scroll" id="tlScroll"></div>
 </div>
-<div style="text-align:left;padding:10px 16px 20px;font-family:'DM Sans',sans-serif;font-size:9px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:rgba(234,37,141,0.3);background:#ffa9da;">HQ Mobile AKQ v54</div>
+<div style="text-align:left;padding:10px 16px 20px;font-family:'DM Sans',sans-serif;font-size:9px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:rgba(234,37,141,0.3);background:#ffa9da;">HQ Mobile AKQ v55</div>
 
 <!-- STATUS MODAL -->
 <div class="overlay" id="statusModal" onclick="bgClose(event)">
@@ -996,22 +996,32 @@ function hqAccept(raw,review) {
   hqSync.base=raw;hqSync.ready=true;hqSync.issue='';
 }
 function hqBackup(raw, reason) {
-  if (raw === null) return;
-  const key = 'hq-recovery-v50';
-  const copies = JSON.parse(localStorage.getItem(key) || '[]');
-  if (!Array.isArray(copies)) throw Error('Recovery storage is unreadable. Save paused.');
-  if (copies[0]?.raw === raw) return;
-  copies.unshift({at:new Date().toISOString(), reason, raw});
-  // Retain the latest 20 recovery copies. Never clear originals to free space.
-  localStorage.setItem(key, JSON.stringify(copies.slice(0,20)));
+  if (raw === null) return true;
+  const key='hq-recovery-v50';
+  let copies;
+  try { copies=JSON.parse(localStorage.getItem(key)||'[]'); }
+  catch(e) { return false; }
+  if(!Array.isArray(copies)) return false;
+  if(copies.some(copy=>copy.raw===raw)) return true;
+  // Keep existing copies intact. Stop creating local copies when the limit is reached.
+  if(copies.length>=20) return false;
+  const next=[{at:new Date().toISOString(),reason,raw},...copies];
+  try {localStorage.setItem(key,JSON.stringify(next));return true;}
+  catch(e) {if(e.name==='QuotaExceededError'||e.code===22||e.code===1014)return false;throw e;}
 }
 function hqWrite(raw, reason='Before local save') {
   hqParse(raw);
-  const previous = localStorage.getItem(KEY4);
-  if (previous === raw) return;
-  hqBackup(previous, reason);
-  if (previous !== null) hqParse(previous); // Never silently replace corrupt local data.
-  localStorage.setItem(KEY4, raw);
+  const previous=localStorage.getItem(KEY4);
+  if(previous===raw)return;
+  if(previous!==null)hqParse(previous);
+  const protectedCopy=hqBackup(previous,reason);
+  if(!protectedCopy && reason!=='Before local save') throw Error('Storage is full. This replacement was paused to protect your existing tasks and recovery copies.');
+  try {localStorage.setItem(KEY4,raw);}
+  catch(e) {if(e.name==='QuotaExceededError'||e.code===22||e.code===1014)throw Error('Browser storage is full. This change was not saved; your existing tasks and recovery copies were kept.');throw e;}
+  if(!protectedCopy) {
+    const message='Saved on this device. Local recovery copies are full; download a backup and check Dropbox sync.';
+    if(hqSync.issue!==message){hqSync.issue=message;setSyncStatus('error');showToast(message);}
+  }
 }
 function hqIssue(error) {
   const message = error.message || String(error);
@@ -2000,7 +2010,7 @@ function importData(event) {
       try {
         hqParse(JSON.stringify(data.state));
         if (!confirm('Restore '+hqTasks(data.state).length+' tasks from this backup? Your current local copy will be preserved. Dropbox replacement requires a separate review.')) return;
-        localStorage.setItem('hq-restore-pending-v50','true'); hqSync.ready=false; clearTimeout(_dbxPushTimer); ss4(data.state);
+        localStorage.setItem('hq-restore-pending-v50','true'); hqSync.ready=false; clearTimeout(_dbxPushTimer); data.state.lastModified=new Date().toISOString(); hqWrite(JSON.stringify(data.state),'Before backup restore');
         hqSync.issue='Backup restored locally. Review upload to save it to Dropbox.'; setSyncStatus('error');
       }
       catch(error) { alert(error.message); return; }
@@ -2013,7 +2023,7 @@ function importData(event) {
           ...v3C.map((t,ci)=>({id:genId(w.id+'_c'),text:t.text,cat:t.cat||'custom',done:!!bDone[w.tasks.length+ci],note:bNotes[w.tasks.length+ci]||'',builtin:false}))
         ]};
       });
-      try { hqParse(JSON.stringify(v4m)); if (!confirm('Restore this older backup? A local recovery copy will be kept.')) return; localStorage.setItem('hq-restore-pending-v50','true'); hqSync.ready=false; clearTimeout(_dbxPushTimer); ss4(v4m); hqSync.issue='Backup restored locally. Review upload to save it to Dropbox.'; setSyncStatus('error'); } catch(error) { alert(error.message); return; }
+      try { hqParse(JSON.stringify(v4m)); if (!confirm('Restore this older backup? A local recovery copy will be kept.')) return; localStorage.setItem('hq-restore-pending-v50','true'); hqSync.ready=false; clearTimeout(_dbxPushTimer); v4m.lastModified=new Date().toISOString(); hqWrite(JSON.stringify(v4m),'Before backup restore'); hqSync.issue='Backup restored locally. Review upload to save it to Dropbox.'; setSyncStatus('error'); } catch(error) { alert(error.message); return; }
     } else { alert("This doesn't look like an AKQ HQ file."); return; }
     // Step 3: Refresh app state (outside parse try/catch — errors here are real bugs)
     initV4();
@@ -2593,7 +2603,7 @@ function closeIdeaBank() { document.getElementById('ibOverlay').classList.remove
 // Changing the URL forces the browser to refetch the SW file (the byte-compare
 // alone is not enough on iOS standalone PWAs).
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('service-worker.js?v=54').then(reg => {
+  navigator.serviceWorker.register('service-worker.js?v=55').then(reg => {
     // Force an update check on every load
     reg.update();
     // If a new SW is already waiting, tell it to activate now
