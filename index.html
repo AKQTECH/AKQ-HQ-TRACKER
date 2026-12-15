@@ -468,14 +468,83 @@ body.hq-side-hidden .sidebar{display:none;}
 #taskMgmtModal .modal-row-btns{display:flex;flex-wrap:wrap;gap:8px;}
 #taskMgmtModal .mbtn-danger{background:transparent!important;border-color:#e96cb5!important;}
 #taskMgmtModal .modal-select,#taskMgmtModal .modal-input{box-sizing:border-box;max-width:100%;}
-</style><style>.hq-mobile-hero{padding-top:calc(20px + env(safe-area-inset-top, 0px));}.hq-mobile-sync{background:none;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:8px;}</style><style>.hq-task-locations{margin:0 0 16px;padding:12px;border:1px solid rgba(233,108,181,.3);border-radius:12px;font:400 13px/1.5 'DM Sans',sans-serif;color:#111}.hq-task-locations[hidden]{display:none}.hq-task-locations button{margin:8px 6px 0 0;padding:7px 10px;border:1px solid #e96cb5;border-radius:999px;background:transparent;color:#d90060;font:800 10px 'DM Sans',sans-serif;cursor:pointer}.hq-task-locations p{margin:8px 0 0}</style></head>
+</style><style>.hq-mobile-hero{padding-top:calc(20px + env(safe-area-inset-top, 0px));}.hq-mobile-sync{background:none;border:0;cursor:pointer;display:flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;padding:8px;}</style><style>.hq-gear{background:none;border:0;cursor:pointer;color:inherit;display:inline-grid;place-items:center;width:40px;height:40px;opacity:.55;flex:none}
+.hq-gear:hover,.hq-gear:focus-visible{opacity:1}
+#hqSettings{position:fixed;inset:0;width:100%;height:100%;max-width:none;max-height:none;margin:0;padding:0;border:0;background:#ffd9f5;color:#965b6d;overflow:auto;overscroll-behavior:contain;font:400 15px/1.55 'DM Sans',sans-serif}
+body:has(#hqSettings[open]){overflow:hidden}
+#hqSettings .settings-body{max-width:620px;margin:auto;padding:calc(28px + env(safe-area-inset-top)) 22px calc(40px + env(safe-area-inset-bottom))}
+#hqSettings header,#hqSettings footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+#hqSettings h1{margin:0;font-size:30px;letter-spacing:-.04em}
+#hqSettings section{padding:24px 0;border-bottom:1px solid #965b6d40}
+#hqSettings h2,#hqSettings footer,#hqSettings button,#hqSettings summary,.hq-day-heading{font:800 11px/1.4 'DM Sans',sans-serif;letter-spacing:.1em;text-transform:uppercase}
+#hqSettings h2{margin:0 0 12px}
+#hqSettings p{margin:4px 0 14px;overflow-wrap:anywhere}
+#hqSettings .hq-actions{display:flex;flex-wrap:wrap;gap:8px}
+#hqSettings button{border-radius:10px;cursor:pointer;color:inherit;background:transparent;padding:10px 14px;border:1px solid #965b6d80;min-height:42px}
+#hqSettings header button,#hqSettings button:hover,#hqSettings button:focus-visible{background:#c55c6b;color:#f7c6e5;border-color:transparent}
+#hqSettings button:disabled{opacity:.5;cursor:default}
+#hqSettings summary{cursor:pointer;padding-top:20px}
+#hqSettings details[open] summary{margin-bottom:12px}
+#hqSettings footer{margin-top:18px;font-size:10px}
+#hqSettings footer button{border:0;padding:0}
+#dbxAcct{overflow-wrap:anywhere}
+.hq-day-heading{list-style:none;padding:24px 0 6px;letter-spacing:.14em}
+.hq-day-heading:first-child{padding-top:4px}
+.hq-day-picker{display:block;margin-top:10px}
+.hq-day-picker[hidden]{display:none}
+.hq-day-picker select{display:block;width:100%;margin-top:6px}
+.task-actions:focus-within{opacity:1}
+@media(pointer:coarse){.hq-gear{height:44px;width:44px}.task-row .task-actions{opacity:1}}
+#taskList .hq-day-heading{padding-left:22px}
+#hqSettings button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
+#hqSettings button[hidden],#hqSettings details[hidden]{display:none}
+</style></head>
 <body>
+<dialog id="hqSettings" aria-labelledby="settingsTitle">
+ <div class="settings-body">
+  <header><h1 id="settingsTitle">Settings</h1><button onclick="document.getElementById('hqSettings').close()">Done</button></header>
+  <section>
+   <h2>Dropbox sync</h2>
+   <div id="dbxConnStatus"></div><div id="dbxAcct"></div>
+   <p role="status" id="dbxSyncMsg"></p>
+   <div class="hq-actions">
+    <button id="dbxConnectBtn" onclick="dbxConnect()">Connect Dropbox</button>
+    <button id="syncNow" onclick="performDropboxPull()">Sync now</button>
+    <button id="compare" onclick="performDropboxPull('compare')">Compare &amp; merge</button>
+   </div>
+  </section>
+  <section>
+   <h2>Weeks</h2>
+   <button id="hqArchive" onclick="document.getElementById('hqSettings').close();openArchivedModal()">Archived weeks</button>
+  </section>
+  <section>
+   <h2>Backup &amp; restore</h2>
+   <div class="hq-actions">
+    <button onclick="hqExport()">Download backup</button>
+    <button onclick="document.getElementById('importInput').click()">Restore backup</button>
+    <input type="file" hidden id="importInput" accept=".json" onchange="importData(event)">
+    <button id="oldCopies" onclick="downloadRecoveryCopies()" hidden>Download older local copies</button>
+   </div>
+   <div id="importSuccess" style="display:none" role="status">Backup restored to this device.</div>
+   <details id="replaceOptions">
+    <summary>Replace a copy</summary>
+    <p>To keep changes from both devices, use Compare &amp; merge first. Replacing a copy can remove tasks.</p>
+    <div class="hq-actions">
+     <button onclick="performDropboxPull('upload')">Replace Dropbox</button>
+     <button onclick="performDropboxPull('download')">Replace this device</button>
+    </div>
+   </details>
+  </section>
+  <footer><span>HQ Mobile AKQ v56</span><button id="dbxDisconnectBtn" onclick="dbxDisconnect()">Disconnect Dropbox</button></footer>
+ </div>
+</dialog>
+
 
 <!-- FULLSCREEN BUTTON -->
 
 <!-- 1. HERO -->
 <div class="band pad hq-mobile-hero" style="background:#FFA9DA;">
-  <div style="display:flex;align-items:center;justify-content:space-between;"><span class="eyebrow eyebrow-hot" style="margin-bottom:0;">week by week · april korto quioh</span><div style="display:flex;align-items:center;gap:10px;"><button onclick="openSyncSettings()" aria-label="Sync settings" class="hq-mobile-sync" title="Sync settings"><div id="syncDot" class="sync-dot sync-off"></div></button><button class="week-mgmt-btn" onclick="openWeekMgmt()" title="Manage this week">⋯</button></div></div>
+  <div style="display:flex;align-items:center;justify-content:space-between;"><span class="eyebrow eyebrow-hot" style="margin-bottom:0;">week by week · april korto quioh</span><div style="display:flex;align-items:center;gap:10px;"><button type="button" class="hq-gear" aria-label="Settings" title="Settings" onclick="openSyncSettings()"><svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round"><path d="M10 2h4l.6 2.6 2.2 1.2 2.5-.8 2 3.5-2 1.9v3.2l2 1.9-2 3.5-2.5-.8-2.2 1.2L14 22h-4l-.6-2.6-2.2-1.2-2.5.8-2-3.5 2-1.9v-3.2l-2-1.9 2-3.5 2.5.8 2.2-1.2z"/><circle cx="12" cy="12" r="3.2"/></svg></button><button class="week-mgmt-btn" onclick="openWeekMgmt()" title="Manage this week">⋯</button></div></div>
   <span class="hero-week-num" id="heroNum">1</span>
   <span class="hero-phase" id="heroPhase" onclick="startEditTheme()" title="Tap to rename">The Floor</span>
   <input class="hero-phase-input" id="heroPhaseInput" onblur="saveEditTheme()" onkeydown="themeKeydown(event)">
@@ -532,7 +601,7 @@ body.hq-side-hidden .sidebar{display:none;}
       <span class="mix-serif">Done.</span>
     </div>
   </div>
-  <div id="hqTaskLocations" class="hq-task-locations" hidden></div><ul class="row-list" id="taskList"></ul>
+  <ul class="row-list" id="taskList"></ul>
   <div class="add-row">
     <input class="add-input" id="addInput" type="text" placeholder="Add your own task...">
     <button class="add-btn" onclick="addTask()">+ Add</button>
@@ -544,23 +613,11 @@ body.hq-side-hidden .sidebar{display:none;}
   <button class="ydt-band-btn" onclick="showYouDidThat()"><span style="color:#eefbd1;">✦</span> You Did That</button>
 </div>
 
-<!-- 9. DATA -->
-<div class="band pad" style="background:#FFDAF5;">
-  <details class="hq-backups"><summary>Backup &amp; restore</summary><button class="data-btn" onclick="downloadRecoveryCopies()">Download recovery copies</button><div class="data-row">
-    <button class="data-btn data-btn-export" onclick="exportData()">Download backup</button>
-    <button class="data-btn data-btn-import" onclick="document.getElementById('importInput').click()">Restore backup</button>
-    <input type="file" id="importInput" accept=".json" onchange="importData(event)">
-  </div>
-  <div class="import-success" id="importSuccess">✓ Data loaded successfully</div></details>
-</div>
-
 <!-- 10. TIMELINE -->
 <div class="band pad-sm" style="background:#F37EB3;">
   <span class="eyebrow eyebrow-ink" style="margin-bottom:12px;">Navigate the Year</span>
   <div class="tl-scroll" id="tlScroll"></div>
 </div>
-<div style="text-align:left;padding:10px 16px 20px;font-family:'DM Sans',sans-serif;font-size:9px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:rgba(234,37,141,0.3);background:#ffa9da;">HQ Mobile AKQ v55</div>
-
 <!-- STATUS MODAL -->
 <div class="overlay" id="statusModal" onclick="bgClose(event)">
   <div class="modal">
@@ -589,7 +646,7 @@ body.hq-side-hidden .sidebar{display:none;}
       <span class="modal-lbl">Category</span>
       <button class="modal-lbl-link" onclick="openCatsModal()">Edit categories</button>
     </div>
-    <select class="modal-select" id="taskMgmtCat"></select><div class="modal-row-btns" style="margin:12px 0;gap:8px"><button class="task-note-btn" onclick="document.getElementById('taskMgmtModal').classList.remove('open');hqOpenChecklist(CW,MGMT_ID)">Checklist notes</button><button class="task-note-btn" onclick="document.getElementById('taskMgmtModal').classList.remove('open');openStatusModal(MGMT_ID,event)">Status note</button></div>
+    <select class="modal-select" id="taskMgmtCat"></select><label class="hq-day-picker"><span class="modal-lbl">Day · optional</span><select class="modal-select" id="editDay"></select></label><div class="modal-row-btns" style="margin:12px 0;gap:8px"><button class="task-note-btn" onclick="document.getElementById('taskMgmtModal').classList.remove('open');hqOpenChecklist(CW,MGMT_ID)">Checklist notes</button><button class="task-note-btn" onclick="document.getElementById('taskMgmtModal').classList.remove('open');openStatusModal(MGMT_ID,event)">Status note</button></div>
     <div class="modal-divider"></div>
     <div class="mgmt-reorder">
       <button onclick="mgmtMoveUp()">↑ Move Up</button>
@@ -637,7 +694,7 @@ body.hq-side-hidden .sidebar{display:none;}
       <span class="modal-lbl">Category</span>
       <button class="modal-lbl-link" onclick="openCatsModal()">Edit categories</button>
     </div>
-    <select class="modal-select" id="catPickSel"></select>
+    <select class="modal-select" id="catPickSel"></select><label class="hq-day-picker"><span class="modal-lbl">Day · optional</span><select class="modal-select" id="addDay"></select></label>
     <div class="modal-acts">
       <button class="mbtn-primary" onclick="confirmAddTask()">Add task</button>
       <button class="mbtn-ghost" onclick="cancelAddTask()">Cancel</button>
@@ -735,27 +792,6 @@ body.hq-side-hidden .sidebar{display:none;}
     </div>
   </div>
 </div>
-
-<!-- SYNC SETTINGS MODAL -->
-<div class="overlay" id="syncModal" onclick="bgClose(event)">
-  <div class="modal">
-    <div class="modal-handle"></div>
-    <div class="modal-title">Dropbox Sync</div>
-    <div class="modal-sub" id="dbxConnStatus">Checking...</div>
-    <div id="dbxAcct" style="font-size:11px;color:#aaa;margin:-12px 0 8px;font-style:italic;"></div>
-    <div style="background:#FFF4F8;border-radius:12px;padding:12px 16px;margin:4px 0 8px;font-size:12px;color:rgba(0,0,0,0.5);line-height:1.55;">Desktop and mobile stay in sync through one Dropbox file. Changes push automatically after 2 seconds.</div>
-    <div id="dbxSyncMsg" style="font-size:11px;color:var(--hot);text-align:center;padding:4px 0 10px;font-weight:700;letter-spacing:0.07em;text-transform:uppercase;"></div>
-    <div class="modal-acts">
-      <button id="dbxConnectBtn" class="mbtn-primary" onclick="dbxConnect()">Connect Dropbox</button>
-      <button id="dbxDisconnectBtn" class="mbtn-ghost" onclick="dbxDisconnect()" style="color:#e74c3c;display:none;">Disconnect Dropbox</button>
-      <button class="mbtn-secondary" onclick="dbxForcePush()" style="background:var(--blush);color:var(--hot);">Review upload</button>
-      <button class="mbtn-secondary" onclick="dbxForcePull()" style="background:var(--blush);color:var(--hot);">Review download</button>
-      <button class="mbtn-ghost" onclick="dbxReset()" style="font-size:11px;color:#ccc;">Reset connection</button>
-      <button class="mbtn-ghost" onclick="closeModal('syncModal')">Done</button>
-    </div>
-  </div>
-</div>
-
 
 <!-- ARCHIVED WEEKS MODAL -->
 <div class="overlay" id="archivedModal" onclick="bgClose(event)">
@@ -950,8 +986,6 @@ function refreshAW() {
 }
 
 // ─── V4 STATE SYSTEM ──────────────────────────────────────────────────────────
-// HQ v50: conservative sync, local recovery, immutable Dropbox snapshots.
-var hqSync = { ready:false, busy:false, base:localStorage.getItem('hq-sync-base-v50'), issue:localStorage.getItem('hq-restore-pending-v50') ? 'Backup restored locally. Review upload or download before syncing.' : '' };
 function hqParse(raw) {
   const state = JSON.parse(raw);
   if (!state || typeof state !== 'object' || !state.weeks || Array.isArray(state.weeks) || typeof state.weeks !== 'object') throw Error('Invalid task data. Existing tasks were kept.');
@@ -965,6 +999,11 @@ function hqParse(raw) {
   if (state.weekThemes !== undefined && (!state.weekThemes || typeof state.weekThemes!=='object' || Array.isArray(state.weekThemes))) throw Error('Invalid week themes. Existing tasks were kept.');
   if (state.cats !== undefined && !Array.isArray(state.cats)) throw Error('Invalid categories. Existing tasks were kept.');
   for(const task of groups.flat()) if(task.checklist!==undefined && (!Array.isArray(task.checklist) || task.checklist.some(row=>!row || typeof row.id!=='string' || typeof row.text!=='string' || !row.text.trim() || typeof row.done!=='boolean') || new Set(task.checklist.map(row=>row.id)).size!==task.checklist.length)) throw Error('Invalid checklist. Existing tasks were kept.');
+  if(Object.values(state.weekThemes||{}).some(name=>typeof name!=='string'))throw Error('Invalid week name. Both copies were kept.');
+  for(const key of ['ideas','customWeeks']){
+    const rows=state[key]||[];
+    if(!Array.isArray(rows)||rows.some(x=>!x||typeof x.id!=='string'||key==='ideas'&&typeof x.text!=='string')||new Set(rows.map(x=>x.id)).size!==rows.length)throw Error('Invalid '+key+'. Both copies were kept.');
+  }
   const ids=groups.flat().map(t=>t.id);
   if (new Set(ids).size!==ids.length) throw Error('Duplicate task IDs. Existing tasks were kept.');
   return state;
@@ -986,123 +1025,304 @@ function hqMissing(before, after) {
   }
   return missing;
 }
-function hqHidden(before,after) {
-  const oldHidden=new Set([...(before.archivedWeeks||[]),...(before.deletedWeeks||[])]);
-  return new Set([...(after.archivedWeeks||[]),...(after.deletedWeeks||[])].filter(id=>!oldHidden.has(id))).size;
+// One working copy and one last agreed state for comparing offline edits.
+// The pre-v56 recovery log is never appended to or used for sync.
+const BASE='hq-sync-base-v50', HOLD='hq-restore-pending-v50', LEGACY='hq-recovery-v50';
+const hqSync={busy:false, again:false, issue:localStorage.getItem(HOLD)?'Restore pending. Review your copies in Settings.':'', last:0, conflict:false};
+const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+async function hqUnpack(raw){
+  if(!raw?.startsWith('gzip:'))return raw;
+  const bytes=Uint8Array.from(atob(raw.slice(5)),c=>c.charCodeAt(0));
+  return new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
 }
-function hqAccept(raw,review) {
-  localStorage.setItem('hq-sync-base-v50',raw===null ? '' : raw);
-  if(review) localStorage.removeItem('hq-restore-pending-v50');
-  hqSync.base=raw;hqSync.ready=true;hqSync.issue='';
+async function hqPackLegacy(){
+  // Replace only with a smaller, byte-for-byte verified encoding. setItem is atomic.
+  const raw=localStorage.getItem(LEGACY);
+  if(!raw||raw.startsWith('gzip:')||!window.CompressionStream||!window.DecompressionStream)return;
+  try {
+    const bytes=new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
+    let binary='';
+    for(let i=0;i<bytes.length;i+=16384)binary+=String.fromCharCode(...bytes.subarray(i,i+16384));
+    const packed='gzip:'+btoa(binary);
+    if(packed.length<raw.length && await hqUnpack(packed)===raw && localStorage.getItem(LEGACY)===raw)localStorage.setItem(LEGACY,packed);
+  } catch {} // Leave the old value intact if compression or verification is unavailable.
 }
-function hqBackup(raw, reason) {
-  if (raw === null) return true;
-  const key='hq-recovery-v50';
-  let copies;
-  try { copies=JSON.parse(localStorage.getItem(key)||'[]'); }
-  catch(e) { return false; }
-  if(!Array.isArray(copies)) return false;
-  if(copies.some(copy=>copy.raw===raw)) return true;
-  // Keep existing copies intact. Stop creating local copies when the limit is reached.
-  if(copies.length>=20) return false;
-  const next=[{at:new Date().toISOString(),reason,raw},...copies];
-  try {localStorage.setItem(key,JSON.stringify(next));return true;}
-  catch(e) {if(e.name==='QuotaExceededError'||e.code===22||e.code===1014)return false;throw e;}
+async function downloadRecoveryCopies(){
+  try {
+    const raw=await hqUnpack(localStorage.getItem(LEGACY));
+    if(!raw)return;
+    const url=URL.createObjectURL(new Blob([raw],{type:'application/json'}));
+    const a=document.createElement('a');a.href=url;a.download='HQ-legacy-copies.json';a.click();
+    setTimeout(()=>URL.revokeObjectURL(url),5000);
+  } catch {alert('Could not read the previous backups. The original data is still here.');}
 }
-function hqWrite(raw, reason='Before local save') {
+function hqWrite(raw){
   hqParse(raw);
   const previous=localStorage.getItem(KEY4);
   if(previous===raw)return;
   if(previous!==null)hqParse(previous);
-  const protectedCopy=hqBackup(previous,reason);
-  if(!protectedCopy && reason!=='Before local save') throw Error('Storage is full. This replacement was paused to protect your existing tasks and recovery copies.');
   try {localStorage.setItem(KEY4,raw);}
-  catch(e) {if(e.name==='QuotaExceededError'||e.code===22||e.code===1014)throw Error('Browser storage is full. This change was not saved; your existing tasks and recovery copies were kept.');throw e;}
-  if(!protectedCopy) {
-    const message='Saved on this device. Local recovery copies are full; download a backup and check Dropbox sync.';
-    if(hqSync.issue!==message){hqSync.issue=message;setSyncStatus('error');showToast(message);}
+  catch {throw Error('Storage unavailable. This change was not saved. Your previous tasks are still here.');}
+}
+function hqRestore(state){
+  const prior=localStorage.getItem(HOLD);
+  localStorage.setItem(HOLD,'true');
+  clearTimeout(_dbxPushTimer);
+  try {state.lastModified=new Date().toISOString();hqWrite(JSON.stringify(state));}
+  catch(e){if(!prior)localStorage.removeItem(HOLD);throw e;}
+  hqSync.issue='Restored on this device. Review your copies before syncing.';
+  setSyncStatus('error');
+}
+function hqIssue(error){
+  const changed=hqSync.issue!==error.message;
+  hqSync.issue=error.message;
+  setSyncStatus('error');
+  if(changed)showToast(error.message);
+}
+const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+const keysOf=(...objects)=>[...new Set(objects.flatMap(o=>Object.keys(o||{})))];
+const record=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
+function hqMerge(base,local,remote,resolve){
+  // IDs follow tasks through moves. A missing record by itself never authorizes deletion.
+  const conflict=(label,l,r)=>{
+    if(resolve)return resolve(label,l,r);
+    hqSync.conflict=true;
+    throw Error('Different edits to '+label+'. Open Settings to compare them.');
+  };
+  function field(b,l,r,label){
+    if(same(l,r)||same(b,r))return l;
+    if(same(b,l))return r;
+    if(record(l)&&record(r))return fields(b,l,r,label);
+    if([b,l,r].every(v=>v===undefined||(Array.isArray(v)&&v.every(x=>x?.id))))return byId(b||[],l||[],r||[],label);
+    return conflict(label,l,r);
+  }
+  function fields(b,l,r,label){
+    return Object.fromEntries(keysOf(l,r).map(k=>[k,field(b?.[k],l?.[k],r?.[k],(label+' '+k).trim())]));
+  }
+  function byId(b,l,r,label){
+    const [B,L,R]=[b,l,r].map(a=>new Map(a.map(row=>[row.id,row])));
+    const rows=[];
+    for(const id of new Set([...R.keys(),...L.keys()])){
+      const left=L.get(id),right=R.get(id),old=B.get(id);
+      if(label==='ideas'&&(!left||!right)&&!(left?remote:local).removedIdeas?.[id]){rows.push(left||right);continue;}
+      const row=field(old,left,right,label+' · '+((left||right).text||id));
+      if(row)rows.push(row);
+    }
+    return rows;
+  }
+  function membership(key){
+    const [b,l,r]=[base,local,remote].map(s=>new Set(s?.[key]||[]));
+    return [...new Set([...r,...l])].filter(k=>field(b.has(k),l.has(k),r.has(k),key+' '+k));
+  }
+  const meta=({weeks,masterList,lastModified,archivedWeeks,deletedWeeks,cats,ideas,customWeeks,weekThemes,...rest}={})=>rest;
+  const result=structuredClone(fields(meta(base),meta(local),meta(remote),''));
+  // A blank legacy device is not an instruction to erase week titles.
+  result.weekThemes={};
+  for(const id of keysOf(local.weekThemes,remote.weekThemes)){
+    const l=local.weekThemes?.[id],r=remote.weekThemes?.[id];
+    const title=l===undefined&&!local.clearedNames?.[id]?r:r===undefined&&!remote.clearedNames?.[id]?l:
+      field(base?.weekThemes?.[id],l,r,'week name '+id);
+    if(title!==undefined)result.weekThemes[id]=title;
+  }
+  for(const key of ['archivedWeeks','deletedWeeks','cats'])if(local[key]||remote[key])result[key]=membership(key);
+  for(const key of ['ideas','customWeeks'])if(local[key]||remote[key])result[key]=byId(base?.[key]||[],local[key]||[],remote[key]||[],key);
+  // A pre-v56 archive flag on just one device must not hide another device's active work.
+  for(const key of ['archivedWeeks','deletedWeeks']){
+    if(!result[key])continue;
+    result[key]=result[key].filter(id=>[local,remote].every(state=>
+      state[key]?.includes(id)||result.weekVisibility?.[id]==='hidden'||!state.weeks[id]?.items.some(t=>!t.done)));
+  }
+  const index=state=>{
+    const map=new Map();
+    for(const [week,w] of Object.entries(state?.weeks||{}))for(const t of w.items)map.set(t.id,{week,task:t});
+    for(const t of state?.masterList||[])map.set(t.id,{week:null,task:t});
+    return map;
+  };
+  const [B,L,R]=[base,local,remote].map(index);
+  const merged=new Map();
+  for(const id of new Set([...L.keys(),...R.keys()])){
+    const l=L.get(id),r=R.get(id),b=B.get(id);
+    const label='task “'+(l||r).task.text+'”';
+    if(l&&r){
+      merged.set(id,{week:field(b?.week,l.week,r.week,label+' week'),task:fields(b?.task,l.task,r.task,label)});
+    }else{
+      const survivor=l||r;
+      const missing=l?remote:local;
+      if(missing.removedTasks?.[id]===true && (same(b,survivor)||!conflict(label,l,r)))continue;
+      merged.set(id,survivor);
+    }
+    if(result.removedTasks)delete result.removedTasks[id];
+  }
+  function ordered(week){
+    const ids=map=>[...map].filter(([,t])=>t.week===week).map(([id])=>id);
+    const b=ids(B),l=ids(L),r=ids(R);
+    const common=new Set(b.filter(id=>l.includes(id)&&r.includes(id)));
+    const changed=order=>!same(order.filter(id=>common.has(id)),b.filter(id=>common.has(id)));
+    const first=changed(l)&&!changed(r)?l:r;
+    const order=first.slice();
+    let pos=0;
+    for(const id of first===l?r:l){
+      const at=order.indexOf(id);
+      if(at<0)order.splice(pos++,0,id);else pos=at+1;
+    }
+    return order.map(id=>merged.get(id)).filter(row=>row?.week===week).map(row=>row.task);
+  }
+  const details=w=>{const {items,...extra}=w||{};return extra;};
+  result.weeks=Object.fromEntries(keysOf(remote.weeks,local.weeks).map(id=>[id,{
+    ...fields(details(base?.weeks[id]),details(local.weeks[id]),details(remote.weeks[id]),id),items:ordered(id)
+  }]));
+  if(local.masterList||remote.masterList)result.masterList=ordered(null);
+  if(hqTasks(result).length!==merged.size)throw Error('Could not match all task locations. Both copies were kept.');
+  result.lastModified=new Date().toISOString();
+  return result;
+}
+function hqDelete(scope,id){
+  const state=gs4();
+  const list=scope===null?state.masterList:state.weeks[scope].items;
+  const index=list.findIndex(t=>t.id===id);
+  if(index<0)return;
+  list.splice(index,1);
+  state.removedTasks={...state.removedTasks,[id]:true};
+  ss4(state);
+}
+function hqGuard(before,after){
+  if(Object.keys(before.weekThemes||{}).some(id=>before.weekThemes[id]&&!after.weekThemes?.[id]&&!after.clearedNames?.[id]))return false;
+  if(before.ideas?.some(i=>!after.ideas?.some(x=>x.id===i.id)&&!after.removedIdeas?.[i.id]))return false;
+  const ids=new Set(hqTasks(after).map(t=>t.id));
+  if(hqTasks(before).some(t=>!ids.has(t.id)&&after.removedTasks?.[t.id]!==true))return false;
+  const hidden=new Set([...(before.archivedWeeks||[]),...(before.deletedWeeks||[])]);
+  return [...(after.archivedWeeks||[]),...(after.deletedWeeks||[])].every(id=>hidden.has(id)||after.weekVisibility?.[id]==='hidden'||!before.weeks[id]?.items.some(t=>!t.done));
+}
+function hqMatch(a,b){
+  const clean=s=>{
+    const {lastModified,weeks,weekThemes={},masterList=[],...rest}=s;
+    return {...rest,weeks:Object.fromEntries(Object.entries(weeks).filter(([,w])=>w.items.length||Object.keys(w).length>1)),weekThemes,masterList};
+  };
+  return same(clean(a),clean(b));
+}
+function hqReview(label,l,r){
+  const format=v=>v===undefined?'Removed':typeof v==='string'?v:JSON.stringify(v);
+  const answer=prompt('Choose a value for '+label+'\n\n1 — This device\n'+format(l)+'\n\n2 — Dropbox\n'+format(r)+'\n\nEnter 1 or 2. Cancel keeps both copies unchanged.');
+  if(answer!=='1'&&answer!=='2')throw Error('Review cancelled. Both copies were kept.');
+  return answer==='1'?l:r;
+}
+function scheduleDropboxPush(){
+  if(!DBX.isConnected()||localStorage.getItem(HOLD))return;
+  setSyncStatus('pending');
+  clearTimeout(_dbxPushTimer);
+  _dbxPushTimer=setTimeout(()=>performDropboxPull(),1200);
+}
+function hqEditing(){
+  return !!document.querySelector('.overlay.open,.list-task-editor:not([hidden]),#hqChecklistModal[open],.week-phase-input:focus,.hero-phase-input:focus,#prEditPanel.open');
+}
+async function hqExchange(mode){
+  const review=mode!=='auto';
+  const before=localStorage.getItem(KEY4), baseRaw=localStorage.getItem(BASE);
+  const local=hqParse(before);
+  const base=baseRaw&&!localStorage.getItem(HOLD)&&!hqMatch(local,{weeks:{}})?hqParse(baseRaw):undefined;
+  const unchanged=()=>localStorage.getItem(KEY4)===before&&localStorage.getItem(BASE)===baseRaw&&DBX.isConnected();
+  if(!review&&localStorage.getItem(HOLD))return false;
+  const snap=await DBX.readSnapshot();
+  if(!unchanged()){hqSync.again=true;return false;}
+  let target=before;
+  let remote;
+  if(snap.raw!==null){
+    try {remote=hqParse(snap.raw);}
+    catch(e){if(mode!=='upload'||!hqTasks(local).length)throw e;}
+  }
+  if(!review&&remote&&!hqTasks(remote).length&&hqTasks(local).length&&base&&hqTasks(base).length&&hqTasks(local).some(t=>!remote.removedTasks?.[t.id]))throw Error('Dropbox is unexpectedly empty. Review your copies in Settings.');
+  if(mode==='upload'){
+    if(!hqTasks(local).length && remote && hqTasks(remote).length)throw Error('An empty copy cannot replace your Dropbox tasks.');
+    if(!confirm('Replace Dropbox with '+hqTasks(local).length+' tasks from this device? '+(remote?hqMissing(remote,local)+' Dropbox tasks would be removed. ':'')+'The previous file will be backed up first.'))return false;
+  }else if(!remote){
+    if(mode!=='auto'||baseRaw||!hqTasks(local).length&&!Object.keys(local.weekThemes||{}).length&&!local.ideas?.length)
+      throw Error('No shared file found. Check the Dropbox account in Settings before uploading.');
+  }else if(mode==='download'){
+    if(!hqTasks(remote).length&&hqTasks(local).length)throw Error('An empty file cannot replace your tasks.');
+    if(!confirm('Replace this device with '+hqTasks(remote).length+' tasks from Dropbox? '+hqMissing(local,remote)+' tasks would be removed here. HQ will download a backup of this device first.'))return false;
+    hqExport();target=snap.raw;
+  }else if(before===snap.raw||hqMatch(local,remote)||hqMatch(local,{weeks:{}})){
+    target=snap.raw;
+  }else if(mode==='compare'){
+    const combined=hqMerge(base,local,remote,hqReview);
+    if(!confirm('Combine both copies into '+hqTasks(combined).length+' tasks? Dropbox will keep a dated backup before replacement.'))return false;
+    target=hqMatch(combined,remote)?snap.raw:JSON.stringify(combined);
+  }else if(before===baseRaw && hqGuard(local,remote)){
+    target=snap.raw;
+  }else if(baseRaw!==snap.raw||!hqGuard(remote,local)){
+    const combined=hqMerge(base,local,remote,null);
+    target=hqMatch(combined,remote)?snap.raw:hqMatch(combined,local)?before:JSON.stringify(combined);
+
+  }
+  if(!unchanged()){hqSync.again=true;return false;}
+  if(target!==before&&hqEditing()){setSyncStatus('editing');return false;}
+  const next=hqParse(target);
+  if(!review&&remote&&(!hqGuard(local,next)||!hqGuard(remote,next))){
+    hqSync.conflict=true;throw Error('Review changes to hidden weeks or missing tasks in Settings.');
+  }
+  if(target!==snap.raw){
+    await DBX.commitSnapshot(target,snap);
+    // A new edit while uploading needs the uploaded version as its base, not the prior revision.
+    if(target===before && localStorage.getItem(BASE)===baseRaw && localStorage.getItem(KEY4)!==before){
+      localStorage.setItem(BASE,target);
+    }
+  }
+  if(!unchanged()){hqSync.again=true;return false;}
+  if(target!==before&&hqEditing()){setSyncStatus('editing');return false;}
+  if(target!==before)hqWrite(target);
+  try{if(target!==baseRaw)localStorage.setItem(BASE,target);}
+  catch{
+    if(target!==before)applyPulledState();
+    throw Error('Tasks saved, but there is too little space for sync. HQ will retry.');
+  }
+  if(review)localStorage.removeItem(HOLD);
+  hqSync.issue='';hqSync.conflict=false;hqSync.last=Date.now();
+  if(target!==before)applyPulledState();
+  setSyncStatus('idle');
+  return true;
+}
+async function performDropboxPull(mode='auto'){
+  if(!DBX.isConnected()||mode==='auto'&&localStorage.getItem(HOLD))return false;
+  if(hqSync.busy){hqSync.again=true;return false;}
+  clearTimeout(_dbxPushTimer);
+  hqSync.busy=true;
+  if(!hqSync.last||mode!=='auto')setSyncStatus('syncing');
+  try{
+    await hqSync.packed;
+    const run=()=>hqExchange(mode);
+    return await (navigator.locks?navigator.locks.request('hq-dropbox-v56',run):run());
+  }catch(e){
+    if(e.name==='TypeError'||e.name==='AbortError'||e.name==='TimeoutError')hqIssue(Error('Dropbox unavailable. Saved edits stay on this device until the next sync.'));
+    else hqIssue(e);
+    return false;
+  }finally{
+    hqSync.busy=false;
+    if(mode!=='auto'||document.getElementById?.('hqSettings')?.open)setSyncStatus('idle');
+    if(hqSync.again){hqSync.again=false;scheduleDropboxPush();}
   }
 }
-function hqIssue(error) {
-  const message = error.message || String(error);
-  const changed = hqSync.issue !== message;
-  hqSync.issue = message;
-  setSyncStatus('error');
-  if (changed) showToast(message);
+function hqMigrateExtras(){
+  const state=gs4();
+  const extras={ideas:IB_KEY,customPractices:PR_KEY,cats:'bcy_cats',morningItems:'bcy_morning_items',morning:'bcy_morning'};
+  let changed=false;
+  for(const [name,key] of Object.entries(extras)){
+    if(state[name]!==undefined||!localStorage.getItem(key))continue;
+    try{
+      const value=JSON.parse(localStorage.getItem(key));
+      if(value&&(Array.isArray(value)?value.length:Object.keys(value).length)){state[name]=value;changed=true;}
+    }catch{}
+  }
+  if(changed)hqWrite(JSON.stringify(state));
 }
-function downloadRecoveryCopies() {
-  const raw = localStorage.getItem('hq-recovery-v50');
-  if (!raw) { showToast('No recovery copies yet'); return; }
-  const url = URL.createObjectURL(new Blob([raw], {type:'application/json'}));
-  const a = document.createElement('a'); a.href=url; a.download='HQ-recovery-'+new Date().toISOString().replace(/[:.]/g,'-')+'.json'; a.click();
-  setTimeout(()=>URL.revokeObjectURL(url),1000);
+function hqStart(){
+  _isFirstRender=false;
+  updateSyncUI();
+  hqSync.packed=hqPackLegacy().then(()=>{try{hqMigrateExtras();}catch(e){hqIssue(e);}});
+  window.addEventListener('online',()=>performDropboxPull());
+  window.addEventListener('pageshow',e=>{if(e.persisted)performDropboxPull();});
+  window.addEventListener('storage',e=>{if(e.key===KEY4&&!hqEditing())applyPulledState();});
+  setInterval(()=>{if(!document.hidden&&!hqSync.busy)performDropboxPull();},10000);
 }
-function scheduleDropboxPush() {
-  if (!DBX.isConnected()) return;
-  clearTimeout(_dbxPushTimer);
-  _dbxPushTimer = setTimeout(()=>{_dbxPushTimer=null; hqPush(false);},2000);
-}
-async function hqPush(review=false) {
-  if (!DBX.isConnected() || hqSync.busy) return false;
-  if (!review && (!hqSync.ready || localStorage.getItem('hq-restore-pending-v50'))) return false;
-  hqSync.busy=true;
-  try {
-    const raw=localStorage.getItem(KEY4), local=hqParse(raw);
-    const snapshot=await DBX.readSnapshot();
-    if (localStorage.getItem(KEY4)!==raw) throw Error('Tasks changed during sync. Retry sync.');
-    let remote=null, unreadable=false;
-    if (snapshot.raw!==null) {
-      try {remote=hqParse(snapshot.raw);}
-      catch(error) {if (!review) throw error; unreadable=true;}
-    }
-    if (unreadable && !hqTasks(local).length) throw Error('Restore a nonempty backup before replacing unreadable Dropbox data.');
-    if (snapshot.raw===raw) {hqAccept(raw,review);setSyncStatus('idle');return true;}
-    if (!review && snapshot.raw!==hqSync.base) throw Error('Dropbox changed on another device. Sync paused; review the copies.');
-    if (remote && hqTasks(remote).length && !hqTasks(local).length) throw Error('An empty task list cannot replace Dropbox tasks.');
-    const missing=remote ? hqMissing(remote,local) : 0;
-    const hidden=remote ? hqHidden(remote,local) : 0;
-    if (!review && hidden) throw Error('Sync paused: '+hidden+' weeks would become hidden. Review before replacing.');
-    if (!review && missing) throw Error('Sync paused: '+missing+' Dropbox tasks are missing here. Review before replacing.');
-    if (review && !confirm('Save this device’s '+hqTasks(local).length+' tasks to Dropbox? '+(unreadable ? 'The current Dropbox file is unreadable; its exact contents will be preserved. ' : remote ? missing+' Dropbox tasks would be removed from the current copy. ' : '')+hidden+' weeks would become hidden. Dated snapshots will be kept before replacement.')) return false;
-    setSyncStatus('syncing');
-    await DBX.commitSnapshot(raw,snapshot);
-    hqAccept(raw,review);setSyncStatus('idle');
-    if (localStorage.getItem(KEY4)!==raw) scheduleDropboxPush();
-    return true;
-  } catch(e) {hqIssue(e);return false;} finally {hqSync.busy=false;}
-}
-async function performDropboxPull(review=false) {
-  if (!DBX.isConnected() || hqSync.busy) return false;
-  if (!review && localStorage.getItem('hq-restore-pending-v50')) return false;
-  hqSync.busy=true;
-  const before=localStorage.getItem(KEY4);
-  try {
-    const snapshot=await DBX.readSnapshot();
-    if (localStorage.getItem(KEY4)!==before) throw Error('Tasks changed during sync. Your edits were kept.');
-    if (snapshot.raw===null) { hqSync.ready=true;hqSync.base=null; return false; }
-    const remote=hqParse(snapshot.raw), local=before===null ? null : hqParse(before);
-    if (before===snapshot.raw) {hqAccept(before,review);setSyncStatus('idle');return true;}
-    const missing=local ? hqMissing(local,remote) : 0;
-    const hidden=local ? hqHidden(local,remote) : 0;
-    if (local && hqTasks(local).length && !hqTasks(remote).length) throw Error('Empty Dropbox data blocked. Your tasks were kept.');
-    if (!review) {
-      if (hqSync.base && before!==hqSync.base) {
-        if (snapshot.raw===hqSync.base) {hqSync.ready=true;scheduleDropboxPush();return false;}
-        throw Error('Both copies changed. Sync paused to protect your edits.');
-      }
-      if (hidden) throw Error('Sync paused: '+hidden+' local weeks would become hidden.');
-      if (missing) throw Error('Sync paused: Dropbox is missing '+missing+' tasks from this device.');
-      if (!hqSync.ready && local && hqTasks(local).length && before!==hqSync.base) throw Error('Different saved copies found. Review sync before replacing either copy.');
-    } else if (!confirm('Load '+hqTasks(remote).length+' tasks from Dropbox? '+missing+' local tasks would be removed and '+hidden+' weeks would become hidden. A local recovery copy will be kept.')) return false;
-    hqWrite(snapshot.raw,'Before Dropbox pull');
-    hqAccept(snapshot.raw,review);
-    _skipPush=true;
-    try { applyPulledState(); } finally {_skipPush=false;}
-    setSyncStatus('idle');return true;
-  } catch(e) {hqIssue(e);return false;} finally {hqSync.busy=false;}
-}
-async function dbxForcePush() { if (!DBX.isConnected()) {showToast('Connect Dropbox first');return false;} return hqPush(true); }
-async function dbxForcePull() { if (!DBX.isConnected()) {showToast('Connect Dropbox first');return false;} return performDropboxPull(true); }
 
 var hqChecklistEdit = null;
 function hqFindTask(state, scope, id) {
@@ -1175,183 +1395,6 @@ function ss4(v4) { if (!_isFirstRender && !_skipPush) v4.lastModified = new Date
 
 function genId(prefix) { return prefix + '_' + Date.now() + '_' + Math.random().toString(36).slice(2,7); }
 
-const ARCHIVED_DTL_RECOVERY = [
-  { weekId:'w17', text:'DMV tabs paid or payment plan arranged', cat:'admin' },
-  { weekId:'w17', text:'WGA dues handled', cat:'admin' },
-  { weekId:'w17', text:'write morning track', cat:'custom' },
-  { weekId:'w17', text:'Tax extension filed', cat:'admin' },
-  { weekId:'w18', text:'Business checking account — three options researched, one chosen', cat:'finance' },
-  { weekId:'w18', text:'EDD situation resolved or in process', cat:'admin' },
-  { weekId:'w18', text:'CVS card fixed', cat:'admin' },
-  { weekId:'w21', text:'New car plan for October', cat:'admin' },
-  { weekId:'w21', text:'Mailbox service set up for Palava Productions', cat:'palava' },
-  { weekId:'w21', text:'Taxes filed or on track for October', cat:'admin' }
-];
-
-function taskNorm(text) {
-  return String(text || '').trim().toLowerCase().replace(/\s+/g, ' ');
-}
-
-function weekItemsFromState(v4, weekId) {
-  const week = v4?.weeks?.[weekId];
-  if (Array.isArray(week)) return week;
-  return Array.isArray(week?.items) ? week.items : null;
-}
-
-function hasVisibleTaskText(v4, normText) {
-  const archived = new Set(v4?.archivedWeeks || []);
-  const deleted = new Set(v4?.deletedWeeks || []);
-  return Object.entries(v4?.weeks || {}).some(([weekId, week]) => {
-    if (archived.has(weekId) || deleted.has(weekId)) return false;
-    const items = Array.isArray(week) ? week : week?.items;
-    return Array.isArray(items) && items.some(item => taskNorm(item?.text) === normText);
-  });
-}
-
-function hasActiveWeeklyTaskText(v4, normText) {
-  const archived = new Set(v4?.archivedWeeks || []);
-  const deleted = new Set(v4?.deletedWeeks || []);
-  return Object.entries(v4?.weeks || {}).some(([weekId, week]) => {
-    if (archived.has(weekId) || deleted.has(weekId)) return false;
-    const items = Array.isArray(week) ? week : week?.items;
-    return Array.isArray(items) && items.some(item => item && !item.done && !item.dtl && taskNorm(item.text) === normText);
-  });
-}
-
-function normalizeMasterListDownLine(v4) {
-  if (!Array.isArray(v4?.masterList)) return false;
-  const recoveredNorms = new Set(ARCHIVED_DTL_RECOVERY.map(item => taskNorm(item.text)));
-  let changed = false;
-  v4.masterList.forEach(item => {
-    if (!item || typeof item !== 'object') return;
-    if (item.dtl === true) {
-      item.downLine = true;
-      delete item.dtl;
-      changed = true;
-    }
-    if (recoveredNorms.has(taskNorm(item.text)) && item.downLine !== true) {
-      item.downLine = true;
-      changed = true;
-    }
-  });
-  return changed;
-}
-
-function pullArchivedDTLToList(v4) {
-  if (!v4 || !v4.weeks) return false;
-  const archived = new Set(v4.archivedWeeks || []);
-  const hasSource = ARCHIVED_DTL_RECOVERY.some(recovery =>
-    (weekItemsFromState(v4, recovery.weekId) || []).some(item =>
-      item?.dtl === true && !item.done && taskNorm(item.text) === taskNorm(recovery.text)
-    )
-  );
-  const hasArchiveContext = ARCHIVED_DTL_RECOVERY.some(recovery => archived.has(recovery.weekId));
-  if (!hasSource && !hasArchiveContext) return false;
-
-  let changed = false;
-  if (!Array.isArray(v4.masterList)) { v4.masterList = []; changed = true; }
-  if (!v4.recoveries || typeof v4.recoveries !== 'object') { v4.recoveries = {}; changed = true; }
-
-  const alreadyRecovered = !!v4.recoveries.archivedDTLToListV1;
-  const seenInList = new Set(v4.masterList.map(item => taskNorm(item?.text)));
-  const recoveredAt = new Date().toISOString();
-
-  for (let i = ARCHIVED_DTL_RECOVERY.length - 1; i >= 0; i--) {
-    const recovery = ARCHIVED_DTL_RECOVERY[i];
-    const normText = taskNorm(recovery.text);
-    const items = weekItemsFromState(v4, recovery.weekId);
-    const sourceIndex = items
-      ? items.findIndex(item => item?.dtl === true && !item.done && taskNorm(item.text) === normText)
-      : -1;
-    const source = sourceIndex >= 0 ? items[sourceIndex] : null;
-    const shouldAdd = !seenInList.has(normText) && !hasVisibleTaskText(v4, normText) && (source || !alreadyRecovered);
-
-    if (shouldAdd) {
-      v4.masterList.unshift({
-        id: genId('list'),
-        text: source?.text || recovery.text,
-        cat: source?.cat || recovery.cat || 'admin',
-        downLine: true,
-        blocker: source?.blocker || '',
-        createdAt: recoveredAt
-      });
-      seenInList.add(normText);
-      changed = true;
-    }
-
-    if (sourceIndex >= 0) {
-      items.splice(sourceIndex, 1);
-      changed = true;
-    }
-  }
-
-  if (!v4.recoveries.archivedDTLToListV1) {
-    v4.recoveries.archivedDTLToListV1 = recoveredAt;
-    changed = true;
-  }
-  return changed;
-}
-
-function pullWeeklyDTLToList(v4) {
-  if (!v4 || !v4.weeks) return false;
-  let changed = false;
-  if (!Array.isArray(v4.masterList)) { v4.masterList = []; changed = true; }
-  const seenInList = new Set(v4.masterList.map(item => taskNorm(item?.text)));
-  const movedAt = new Date().toISOString();
-
-  Object.entries(v4.weeks).forEach(([weekId, week]) => {
-    const items = Array.isArray(week) ? week : week?.items;
-    if (!Array.isArray(items)) return;
-    for (let i = items.length - 1; i >= 0; i--) {
-      const item = items[i];
-      if (!item || item.dtl !== true || item.done) continue;
-      const normText = taskNorm(item.text);
-      if (normText && !seenInList.has(normText) && !hasActiveWeeklyTaskText(v4, normText)) {
-        v4.masterList.unshift({
-          id: genId('list'),
-          text: item.text,
-          cat: item.cat || 'admin',
-          downLine: true,
-          blocker: item.blocker || '',
-          createdAt: item.createdAt || movedAt
-        });
-        seenInList.add(normText);
-      }
-      items.splice(i, 1);
-      changed = true;
-    }
-  });
-  return changed;
-}
-
-function routeDownLineTasksToList(v4) {
-  let changed = false;
-  if (pullArchivedDTLToList(v4)) changed = true;
-  if (pullWeeklyDTLToList(v4)) changed = true;
-  if (normalizeMasterListDownLine(v4)) changed = true;
-  return changed;
-}
-
-function persistRecoveredState(v4) {
-  if (!v4) return;
-  v4.lastModified = new Date().toISOString();
-  hqWrite(JSON.stringify(v4));
-  if (!_skipPush) scheduleDropboxPush();
-}
-
-function stripMoveTracking(v4) {
-  let changed = false;
-  Object.values(v4?.weeks || {}).forEach(week => {
-    const items = Array.isArray(week) ? week : week?.items;
-    if (!Array.isArray(items)) return;
-    items.forEach(item => {
-      if ('originWeek' in item) { delete item.originWeek; changed = true; }
-      if ('originWeekLabel' in item) { delete item.originWeekLabel; changed = true; }
-    });
-  });
-  return changed;
-}
-
 function initV4() {
   let v4 = gs4();
   if (v4 && v4.weeks) { hqParse(JSON.stringify(v4)); return v4; }
@@ -1382,6 +1425,7 @@ function setWeekTheme(weekId, name) {
   if (!v4.weekThemes) v4.weekThemes = {};
   if (name && name.trim()) v4.weekThemes[weekId] = name.trim();
   else delete v4.weekThemes[weekId];
+  v4.clearedNames={...v4.clearedNames,[weekId]:!name?.trim()};
   ss4(v4);
 }
 
@@ -1395,26 +1439,21 @@ function toggleItemDone(weekId, itemId, x, y) {
   else delete item.completedAt;
   saveItems(weekId, items); render(weekId);
 }
-function deleteItem(weekId, itemId) { saveItems(weekId, getItems(weekId).filter(it => it.id !== itemId)); }
-function editItem(weekId, itemId, text, cat, dtl, blocker) {
+function deleteItem(weekId,itemId){hqDelete(weekId,itemId);}
+function editItem(weekId, itemId, text, cat, dtl, blocker, day) {
   const items = getItems(weekId);
   const item = items.find(it => it.id === itemId);
   if (item) {
     item.text = text; item.cat = cat;
+    if(day)item.day=day;else if(day==='')delete item.day;
     if (dtl !== undefined) item.dtl = !!dtl;
     if (dtl) item.blocker = blocker || '';
     else delete item.blocker;
   }
   saveItems(weekId, items);
 }
-function moveItemUp(weekId, itemId) {
-  const items = getItems(weekId); const idx = items.findIndex(it => it.id === itemId);
-  if (idx <= 0) return; [items[idx-1], items[idx]] = [items[idx], items[idx-1]]; saveItems(weekId, items);
-}
-function moveItemDown(weekId, itemId) {
-  const items = getItems(weekId); const idx = items.findIndex(it => it.id === itemId);
-  if (idx < 0 || idx >= items.length - 1) return; [items[idx], items[idx+1]] = [items[idx+1], items[idx]]; saveItems(weekId, items);
-}
+function moveItemUp(week,id){hqShift(week,id,-1);}
+function moveItemDown(week,id){hqShift(week,id,1);}
 function rescheduleItem(fromWeekId, itemId, toWeekId) {
   if (!toWeekId || fromWeekId === toWeekId || !AW.some(w => w.id === toWeekId)) return;
   const state=gs4(); const source=state?.weeks?.[fromWeekId]?.items;
@@ -1431,9 +1470,9 @@ function carryForward(weekId, itemId) {
   if (wIdx < 0 || wIdx >= AW.length - 1) return;
   rescheduleItem(weekId, itemId, AW[wIdx + 1].id);
 }
-function addNewItem(weekId, text, cat) {
+function addNewItem(weekId, text, cat, day='') {
   const items = getItems(weekId);
-  items.push({ id:genId(weekId+'_u'), text, cat:cat||'admin', done:false, note:'', builtin:false });
+  items.push({ ...(day?{day}:{}),id:genId(weekId+'_u'), text, cat:cat||'admin', done:false, note:'', builtin:false });
   saveItems(weekId, items);
 }
 function setItemNote(weekId, itemId, note) {
@@ -1455,26 +1494,6 @@ function autoWeekId() {
   return today > last ? AW[AW.length-1].id : AW[0].id;
 }
 
-function hqShowTaskLocations(weekId) {
-  const state=gs4(); const host=document.getElementById('hqTaskLocations'); if(!host || !state) return;
-  host.replaceChildren();
-  const current=(state.weeks?.[weekId]?.items || []).filter(t=>!t.done&&!t.dtl).length;
-  const list=Array.isArray(state.masterList)?state.masterList.length:0;
-  const archived=new Set(state.archivedWeeks||[]), deleted=new Set(state.deletedWeeks||[]);
-  const active=AW.filter(w=>w.id!==weekId).map(w=>({week:w,count:(state.weeks?.[w.id]?.items||[]).filter(t=>!t.done&&!t.dtl).length})).filter(x=>x.count);
-  const archiveCount=Object.entries(state.weeks||{}).filter(([id])=>archived.has(id)).reduce((n,[,w])=>n+(w.items||[]).filter(t=>!t.done).length,0);
-  const deletedCount=Object.entries(state.weeks||{}).filter(([id])=>deleted.has(id)&&!archived.has(id)).reduce((n,[,w])=>n+(w.items||[]).filter(t=>!t.done).length,0);
-  if(current || (!list && !active.length && !archiveCount && !deletedCount)) {host.hidden=true;return;}
-  host.hidden=false;
-  const heading=document.createElement('div');heading.textContent='No tasks in this week. Your other tasks:';host.append(heading);
-  function button(label,click){const b=document.createElement('button');b.type='button';b.textContent=label;b.onclick=click;host.append(b);}
-  if(list)button('THE LIST · '+list,()=>showTheList());
-  active.forEach(({week,count})=>button(week.label+' · '+count,()=>render(week.id)));
-  if(archiveCount)button('Archived weeks · '+archiveCount,()=>openArchivedModal());
-  if(deletedCount){const note=document.createElement('p');note.textContent=deletedCount+' tasks are in weeks marked deleted.';host.append(note);}
-}
-
-// ─── RENDER ───────────────────────────────────────────────────────────────────
 function render(weekId) {
   CW = weekId;
   _currentWeekId = weekId;
@@ -1490,7 +1509,7 @@ function render(weekId) {
   const wIdx = AW.findIndex(wk => wk.id === weekId);
   const hasNextWeek = wIdx < AW.length - 1;
 
-  hqShowTaskLocations(weekId);
+
 
   // Hero
   document.getElementById('heroNum').textContent = 'Week ' + w.num;
@@ -1526,7 +1545,7 @@ function render(weekId) {
   const tl = document.getElementById('taskList');
   if (!tl) return;
   tl.innerHTML = '';
-  items.filter(it => !it.done && !it.dtl).forEach(item => {
+  hqGrouped(items,tl,item => {
     const li = document.createElement('li');
     li.className = 'task-row';
     li.setAttribute('draggable', 'true');
@@ -1543,7 +1562,7 @@ function render(weekId) {
       </div>
       <div class="task-actions">
         ${carryHTML}
-        <button class="task-mgmt-btn" onclick="openTaskMgmt('${esc(item.id)}',event)">⋯</button>
+        <button class="task-mgmt-btn" aria-label="Edit task" onclick="openTaskMgmt('${esc(item.id)}',event)">⋯</button>
       </div>`;
 
     hqMountChecklist(li.querySelector('.task-body'),li.querySelector('.task-label'),item,weekId);
@@ -1572,6 +1591,7 @@ function render(weekId) {
       const ti = its.findIndex(it => it.id === item.id);
       if (fi < 0 || ti < 0) return;
       const [moved] = its.splice(fi, 1);
+      if(item.day)moved.day=item.day;else delete moved.day;
       its.splice(ti, 0, moved);
       saveItems(weekId, its);
       render(weekId);
@@ -1652,11 +1672,12 @@ function openTaskMgmt(itemId, e) {
   const item = getItems(CW).find(it => it.id === itemId);
   if (!item) return;
   document.getElementById('taskMgmtSub').textContent = item.text.length > 60 ? item.text.slice(0,58)+'…' : item.text;
+  hqDayPicker('editDay',hqDayValue(item));
   document.getElementById('taskMgmtText').value = item.text;
   buildCatSelect('taskMgmtCat', item.cat || 'custom');
   const sel = document.getElementById('taskReschedSel');
   sel.innerHTML = '<option value="">— pick a week —</option>';
-  AW.forEach(w => { if (w.id !== CW) { const o = document.createElement('option'); o.value = w.id; o.textContent = `${w.label}: ${w.name || 'Unnamed'}`; sel.appendChild(o); } });
+  AW.forEach(w => { if (w.id !== CW) { const o = document.createElement('option'); o.value = w.id; o.textContent = `${w.label}: ${getWeekTheme(w.id)||w.name||fmtRange(w.start,w.end)}`; sel.appendChild(o); } });
   document.getElementById('taskMgmtModal').classList.add('open');
 }
 function mgmtSave() {
@@ -1664,7 +1685,7 @@ function mgmtSave() {
   const text = document.getElementById('taskMgmtText').value.trim();
   const cat  = document.getElementById('taskMgmtCat').value;
   if (!text) { document.getElementById('taskMgmtText').style.borderColor = 'var(--hot)'; return; }
-  editItem(CW, MGMT_ID, text, cat, false, '');
+  editItem(CW, MGMT_ID, text, cat, false, '',document.getElementById('editDay').value);
   const toWeek = document.getElementById('taskReschedSel').value;
   if (toWeek) { rescheduleItem(CW, MGMT_ID, toWeek); }
   closeModal('taskMgmtModal'); render(CW);
@@ -1675,20 +1696,19 @@ function mgmtCarry() {
   if (!MGMT_ID) return;
   const wIdx = AW.findIndex(w => w.id === CW);
   if (wIdx < 0 || wIdx >= AW.length - 1) { alert('No next week available.'); return; }
-  carryForward(CW, MGMT_ID); closeModal('taskMgmtModal'); render(CW);
+  document.getElementById('taskReschedSel').value=AW[wIdx+1].id;mgmtSave();
 }
 function moveMgmtTaskToList() {
   if (!MGMT_ID) return;
-  const items = getItems(CW);
+  const state=gs4(),items=state.weeks[CW].items;
   const idx = items.findIndex(it => it.id === MGMT_ID);
   if (idx < 0) return;
   const text = document.getElementById('taskMgmtText').value.trim() || items[idx].text;
   const cat = document.getElementById('taskMgmtCat').value || items[idx].cat || 'admin';
-  const list = getMasterList();
-  list.unshift({ id: genId('list'), text, cat, downLine: !!items[idx].dtl, blocker: items[idx].blocker || '', createdAt: new Date().toISOString() });
-  items.splice(idx, 1);
-  saveItems(CW, items);
-  saveMasterList(list);
+  const item=items.splice(idx,1)[0];
+  delete item.day;
+  state.masterList=[{...item,text,cat,downLine:!!item.dtl,createdAt:item.createdAt||new Date().toISOString()},...(state.masterList||[])];
+  ss4(state);
   closeModal('taskMgmtModal');
   render(CW);
   if (document.getElementById('listOverlay')?.classList.contains('open')) renderTheList();
@@ -1797,6 +1817,7 @@ let _pendingTaskText = null, _pendingTaskMode = 'week';
 function openCategoryPick(text, mode) {
   _pendingTaskText = text;
   _pendingTaskMode = mode || 'week';
+  hqDayPicker('addDay');document.getElementById('addDay').parentElement.hidden=mode==='list';
   document.getElementById('catPickSub').textContent = text.length > 60 ? text.slice(0,58)+'…' : text;
   buildCatSelect('catPickSel', 'admin');
   document.getElementById('catPickModal').classList.add('open');
@@ -1817,7 +1838,7 @@ function confirmAddTask() {
     const listDownLine = document.getElementById('listDownLine');
     if (listDownLine) listDownLine.checked = false;
   } else {
-    addNewItem(CW, _pendingTaskText, cat);
+    addNewItem(CW, _pendingTaskText, cat,document.getElementById('addDay').value);
     document.getElementById('addInput').value = '';
   }
   _pendingTaskText = null;
@@ -1844,24 +1865,26 @@ function startEditTheme() {
 function saveEditTheme() {
   const ph = document.getElementById('heroPhase');
   const inp = document.getElementById('heroPhaseInput');
+  if(inp.style.display!=='block')return;
   const val = inp.value.trim();
-  setWeekTheme(CW, val);
+  if(val!==(getWeekTheme(CW)||''))setWeekTheme(CW, val);
   const displayName = val || getWeek(CW)?.name || '';
-  ph.textContent = displayName;
+  ph.textContent = displayName || 'name this week →';ph.style.opacity=displayName?'1':'0.35';
   ph.style.display = 'block'; inp.style.display = 'none';
   // sync timeline chip
   const chip = document.querySelector(`.tl-chip[data-id="${CW}"] .tl-name`);
   if (chip) chip.textContent = displayName;
 }
 function themeKeydown(e) {
-  if (e.key === 'Enter') saveEditTheme();
+  if(e.key==='Escape')e.target.value=getWeekTheme(CW)||'';
+  if (e.key === 'Enter'&&!e.isComposing)e.target.blur();
   if (e.key === 'Escape') { document.getElementById('heroPhaseInput').style.display='none'; document.getElementById('heroPhase').style.display='block'; }
 }
 
 // ─── PROMPT BUILDER ───────────────────────────────────────────────────────────
 function buildPrompt(taskText, specificNote) {
   const w = getWeek(CW); const items = getItems(CW);
-  let p = `I'm in ${w.label} of my AKQ HQ — "${w.name}" (${fmtRange(w.start, w.end)}).`;
+  let p = `I'm in ${w.label} of my AKQ HQ — "${getWeekTheme(w.id)||w.name}" (${fmtRange(w.start, w.end)}).`;
   p += `\n\nI need help with: ${taskText}`;
   if (specificNote) p += `\n\nStatus on this task: ${specificNote}`;
   const others = items.filter(it => it.note && it.text !== taskText).map(it => `• ${it.text}: ${it.note}`);
@@ -2009,9 +2032,8 @@ function importData(event) {
       data = {state:data.state || data};
       try {
         hqParse(JSON.stringify(data.state));
-        if (!confirm('Restore '+hqTasks(data.state).length+' tasks from this backup? Your current local copy will be preserved. Dropbox replacement requires a separate review.')) return;
-        localStorage.setItem('hq-restore-pending-v50','true'); hqSync.ready=false; clearTimeout(_dbxPushTimer); data.state.lastModified=new Date().toISOString(); hqWrite(JSON.stringify(data.state),'Before backup restore');
-        hqSync.issue='Backup restored locally. Review upload to save it to Dropbox.'; setSyncStatus('error');
+        if (!confirm('Restore '+hqTasks(data.state).length+' tasks on this device? HQ will download your current tasks first. Dropbox sync will wait for your review.')) return;
+        hqExport();hqRestore(data.state);
       }
       catch(error) { alert(error.message); return; }
     } else if (data && (data.version === '1' || data.tasks !== undefined)) {
@@ -2023,7 +2045,7 @@ function importData(event) {
           ...v3C.map((t,ci)=>({id:genId(w.id+'_c'),text:t.text,cat:t.cat||'custom',done:!!bDone[w.tasks.length+ci],note:bNotes[w.tasks.length+ci]||'',builtin:false}))
         ]};
       });
-      try { hqParse(JSON.stringify(v4m)); if (!confirm('Restore this older backup? A local recovery copy will be kept.')) return; localStorage.setItem('hq-restore-pending-v50','true'); hqSync.ready=false; clearTimeout(_dbxPushTimer); v4m.lastModified=new Date().toISOString(); hqWrite(JSON.stringify(v4m),'Before backup restore'); hqSync.issue='Backup restored locally. Review upload to save it to Dropbox.'; setSyncStatus('error'); } catch(error) { alert(error.message); return; }
+      try { hqParse(JSON.stringify(v4m)); if (!confirm('Restore this older backup? HQ will download the current tasks first.')) return; hqExport(); hqRestore(v4m); } catch(error) { alert(error.message); return; }
     } else { alert("This doesn't look like an AKQ HQ file."); return; }
     // Step 3: Refresh app state (outside parse try/catch — errors here are real bugs)
     initV4();
@@ -2057,16 +2079,7 @@ function buildTimeline() {
   addChip.innerHTML = '<span class="tl-add-name">+ Add</span><span class="tl-add-wk">new week</span>';
   addChip.onclick = openAddWeek;
   c.appendChild(addChip);
-  // Archived weeks chip (shown only when there are archived weeks)
-  const archivedIds = (gs4() || {}).archivedWeeks || [];
-  if (archivedIds.length > 0) {
-    const archChip = document.createElement('div');
-    archChip.className = 'tl-add-chip';
-    archChip.style.opacity = '0.65';
-    archChip.innerHTML = `<span class="tl-add-name">Archived</span><span class="tl-add-wk">${archivedIds.length} week${archivedIds.length===1?'':'s'}</span>`;
-    archChip.onclick = openArchivedModal;
-    c.appendChild(archChip);
-  }
+
 }
 function updateTimeline(weekId) {
   document.querySelectorAll('.tl-chip').forEach(el => { el.classList.remove('active'); if (el.dataset.id === weekId) el.classList.add('active'); });
@@ -2211,7 +2224,7 @@ function renameMasterListItem(id, text, refresh = true) {
 }
 function deleteMasterListItem(id) {
   if (!confirm('Remove this from THE LIST?')) return;
-  saveMasterList(getMasterList().filter(item => item.id !== id));
+  hqDelete(null,id);
   renderTheList();
 }
 function listWeekOptions(selectedId) {
@@ -2342,8 +2355,8 @@ const NOTION_PROXY = 'https://akq-notion-proxy.aprilquioh.workers.dev';
 const IB_TAG_COLORS = { 'Stand Up':'var(--hot)', 'TV / Pilot':'#b2c0f9', 'Film':'var(--pink)', 'Podcast':'var(--lavender)', 'Music':'var(--orange)', 'Business':'var(--mist)', 'Online / Social':'#a8d8a0', 'Other':'#ccc' };
 
 function getIbToken() { return localStorage.getItem(IB_TOKEN_KEY) || ''; }
-function loadIdeas() { try { return JSON.parse(localStorage.getItem(IB_KEY)) || []; } catch { return []; } }
-function saveIdeasLocal(ideas) { localStorage.setItem(IB_KEY, JSON.stringify(ideas)); }
+function loadIdeas() { return gs4()?.ideas||JSON.parse(localStorage.getItem(IB_KEY)||"[]"); }
+function saveIdeasLocal(ideas) { const state=gs4();state.ideas=ideas;ss4(state); }
 
 function ibMakeShorthand(text) {
   return text.replace(/[^\w\s]/g,'').toUpperCase().trim().split(/\s+/).slice(0,4).join(' ');
@@ -2429,7 +2442,7 @@ async function saveIdea() {
   }
 }
 
-function deleteIdea(id) { saveIdeasLocal(loadIdeas().filter(i => i.id !== id)); renderIdeaBank(); }
+function deleteIdea(id) {const state=gs4();state.ideas=loadIdeas().filter(i=>i.id!==id);state.removedIdeas={...state.removedIdeas,[id]:true};ss4(state);renderIdeaBank();}
 
 let _toastTimer = null;
 function showToast(msg) {
@@ -2449,7 +2462,7 @@ async function syncIdeaToNotion(id) {
   showToast('Sending...');
   const ok = await ibSendToNotion(idea);
   if (ok) {
-    idea.sent = true; saveIdeasLocal(ideas); renderIdeaBank();
+    idea.sent = true; saveIdeasLocal(loadIdeas().map(row=>ideas.find(i=>i.id===row.id)?.sent?{...row,sent:true}:row)); renderIdeaBank();
     showToast('Added to Notion ✨');
   } else {
     showToast('Saved locally — Notion sync failed');
@@ -2476,7 +2489,7 @@ async function sendAllToNotion() {
     const ok = await ibSendToNotion(idea);
     if (ok) { idea.sent = true; success++; }
   }
-  saveIdeasLocal(ideas); renderIdeaBank();
+  saveIdeasLocal(loadIdeas().map(row=>ideas.find(i=>i.id===row.id)?.sent?{...row,sent:true}:row)); renderIdeaBank();
   if (btn) { btn.disabled = false; btn.style.opacity = '1'; }
   showToast(success + ' of ' + unsent.length + ' synced to Notion ✨');
 }
@@ -2603,9 +2616,9 @@ function closeIdeaBank() { document.getElementById('ibOverlay').classList.remove
 // Changing the URL forces the browser to refetch the SW file (the byte-compare
 // alone is not enough on iOS standalone PWAs).
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('service-worker.js?v=55').then(reg => {
+  navigator.serviceWorker.register('service-worker.js?v=56').then(reg => {
     // Force an update check on every load
-    reg.update();
+    reg.update().catch(()=>{});
     // If a new SW is already waiting, tell it to activate now
     if (reg.waiting) reg.waiting.postMessage({ type: 'SKIP_WAITING' });
     reg.addEventListener('updatefound', () => {
@@ -2614,7 +2627,7 @@ if ('serviceWorker' in navigator) {
         // Only reload on UPDATE (old SW was already controlling) — not on first install
         if (newSW.state === 'installed' && navigator.serviceWorker.controller) {
           newSW.postMessage({ type: 'SKIP_WAITING' });
-          window.location.reload();
+          if(!hqEditing()&&!hqSync.busy&&!document.querySelector('input:focus,textarea:focus'))window.location.reload();
         }
       });
     });
@@ -2655,7 +2668,7 @@ const DBX = (() => {
     const verifier=randVerifier(); const challenge=await sha256(verifier);
     sessionStorage.setItem(KEY_PKCE, verifier);
     localStorage.setItem(KEY_PKCE, verifier);
-    const state=btoa(verifier);
+    const state=randVerifier(32);
     const params=new URLSearchParams({response_type:'code',client_id:APP_KEY,code_challenge:challenge,code_challenge_method:'S256',redirect_uri:RELAY_URI,token_access_type:'offline',state});
     const authUrl=`https://www.dropbox.com/oauth2/authorize?${params.toString()}`;
     if (popup && !popup.closed) {
@@ -2672,7 +2685,7 @@ const DBX = (() => {
     sessionStorage.removeItem(KEY_PKCE); localStorage.removeItem(KEY_PKCE);
     if(!verifier){alert('Dropbox: session expired — tap Connect again.');return false;}
     const body=new URLSearchParams({code,grant_type:'authorization_code',client_id:APP_KEY,redirect_uri:RELAY_URI,code_verifier:verifier});
-    const r=await fetch('https://api.dropbox.com/oauth2/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
+    const r=await fetch('https://api.dropbox.com/oauth2/token',{signal:AbortSignal.timeout(18000),method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
     if(!r.ok){let j={};try{j=await r.json();}catch(e){}alert('Dropbox connection failed: '+(j.error_description||j.error||r.status));return false;}
     const t=await r.json(); st.accessToken=t.access_token;st.refreshToken=t.refresh_token;st.expiresAt=Date.now()+(t.expires_in||14400)*1000;
     try{const acct=await apiCall('/users/get_current_account',null);st.account={name:acct.name?.display_name||'—',email:acct.email||''};}catch(e){st.account=null;}
@@ -2685,13 +2698,13 @@ const DBX = (() => {
     if(!code) return false;
     let verifier=sessionStorage.getItem(KEY_PKCE)||localStorage.getItem(KEY_PKCE);
     sessionStorage.removeItem(KEY_PKCE); localStorage.removeItem(KEY_PKCE);
-    if(!verifier&&stateParam){try{verifier=atob(stateParam);}catch(e){}}
+    
     url.searchParams.delete('code');url.searchParams.delete('state');history.replaceState(null,'',url.href);
     if(!verifier) return false;
     const usedRelay=localStorage.getItem('akq_hq_dbx_used_relay'); localStorage.removeItem('akq_hq_dbx_used_relay');
-    const redirectUri=usedRelay?RELAY_URI:getRedirectUri();
+    const redirectUri=RELAY_URI;
     const body=new URLSearchParams({code,grant_type:'authorization_code',client_id:APP_KEY,redirect_uri:redirectUri,code_verifier:verifier});
-    const r=await fetch('https://api.dropbox.com/oauth2/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
+    const r=await fetch('https://api.dropbox.com/oauth2/token',{signal:AbortSignal.timeout(18000),method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
     if(!r.ok){let j={};try{j=await r.json();}catch(e){}alert('Dropbox connection failed: '+(j.error_description||j.error||r.status));return false;}
     const t=await r.json(); st.accessToken=t.access_token;st.refreshToken=t.refresh_token;st.expiresAt=Date.now()+(t.expires_in||14400)*1000;
     try{const acct=await apiCall('/users/get_current_account',null);st.account={name:acct.name?.display_name||'—',email:acct.email||''};}catch(e){st.account=null;}
@@ -2701,13 +2714,20 @@ const DBX = (() => {
     if(!st.refreshToken) throw new Error('Not connected');
     if(st.accessToken && Date.now()<st.expiresAt-30000) return;
     const body=new URLSearchParams({grant_type:'refresh_token',refresh_token:st.refreshToken,client_id:APP_KEY});
-    const r=await fetch('https://api.dropbox.com/oauth2/token',{method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
-    if(!r.ok){clearTokens();throw new Error('Session expired — reconnect Dropbox');}
+    const r=await fetch('https://api.dropbox.com/oauth2/token',{signal:AbortSignal.timeout(18000),method:'POST',headers:{'Content-Type':'application/x-www-form-urlencoded'},body});
+    if(!r.ok){
+      if(r.status===400 || r.status===401){
+        const body=await r.json().catch(()=>({}));
+        if(body.error==='invalid_grant'){clearTokens();updateSyncUI();throw Error('Session expired. Reconnect Dropbox in Settings.');}
+      }
+      throw Error('Could not refresh Dropbox. HQ will retry.');
+    }
     const t=await r.json(); st.accessToken=t.access_token;st.expiresAt=Date.now()+(t.expires_in||14400)*1000; saveTokens();
   }
   async function apiCall(endpoint,argsObj) {
     await refreshIfNeeded();
-    const r=await fetch('https://api.dropboxapi.com/2'+endpoint,{method:'POST',headers:{'Authorization':'Bearer '+st.accessToken,'Content-Type':'application/json'},body:argsObj?JSON.stringify(argsObj):'null'});
+    const r=await fetch('https://api.dropboxapi.com/2'+endpoint,{signal:AbortSignal.timeout(18000),method:'POST',headers:{'Authorization':'Bearer '+st.accessToken,'Content-Type':'application/json'},body:argsObj?JSON.stringify(argsObj):'null'});
+    if(r.status===401)st.expiresAt=0;
     if(!r.ok){const txt=await r.text();throw new Error(`DBX ${endpoint} ${r.status}: ${txt}`);}
     return r.json();
   }
@@ -2717,17 +2737,19 @@ const DBX = (() => {
     // This is the only sync reference. Never follow an old file ID into a backup.
     const path=AKQ_PATH;
     await refreshIfNeeded();
-    const r=await fetch('https://content.dropboxapi.com/2/files/download',{method:'POST',headers:{'Authorization':'Bearer '+st.accessToken,'Dropbox-API-Arg':JSON.stringify({path})}});
+    const r=await fetch('https://content.dropboxapi.com/2/files/download',{signal:AbortSignal.timeout(25000),method:'POST',headers:{'Authorization':'Bearer '+st.accessToken,'Dropbox-API-Arg':JSON.stringify({path})}});
     if(r.status===409){const body=await r.json();if(JSON.stringify(body).includes('not_found'))return {raw:null,rev:null,path};throw Error('Dropbox download failed; sync paused.');}
-    if(!r.ok)throw Error('Dropbox download failed; sync paused.');
+    if(r.status===401)st.expiresAt=0;
+    if(!r.ok)throw Error('Dropbox download failed. HQ will retry.');
     const metadata=JSON.parse(r.headers.get('Dropbox-API-Result')||'null');
     if(!metadata?.rev)throw Error('Dropbox revision missing; sync paused.');
     return {raw:await r.text(),rev:metadata.rev,path};
   }
   async function writeRevision(path,raw,mode) {
     await refreshIfNeeded();
-    const r=await fetch('https://content.dropboxapi.com/2/files/upload',{method:'POST',headers:{'Authorization':'Bearer '+st.accessToken,'Dropbox-API-Arg':JSON.stringify({path,mode,autorename:false,mute:true,strict_conflict:true}),'Content-Type':'application/octet-stream'},body:new Blob([raw])});
-    if(!r.ok)throw Error(r.status===409?'Dropbox changed during save. Current cloud copy was kept; review sync.':'Dropbox save failed. Current cloud copy was not replaced.');
+    const r=await fetch('https://content.dropboxapi.com/2/files/upload',{signal:AbortSignal.timeout(25000),method:'POST',headers:{'Authorization':'Bearer '+st.accessToken,'Dropbox-API-Arg':JSON.stringify({path,mode,autorename:false,mute:true,strict_conflict:true}),'Content-Type':'application/octet-stream'},body:new TextEncoder().encode(raw)});
+    if(r.status===401)st.expiresAt=0;
+    if(!r.ok)throw Error(r.status===409?'Dropbox changed during save. HQ will check again.':'Dropbox save failed. HQ will retry.');
     return r.json();
   }
   async function commitSnapshot(raw,previous) {
@@ -2740,7 +2762,7 @@ const DBX = (() => {
     if(previous.raw!==null)await writeRevision(folder+'/'+stamp+'-before.json',previous.raw,{'.tag':'add'});
     await writeRevision(folder+'/'+stamp+'-saved.json',raw,{'.tag':'add'});
     const result=await writeRevision(previous.path,raw,previous.rev?{'.tag':'update',update:previous.rev}:{'.tag':'add'});
-    st.fileId=result.id;saveTokens();return result;
+    return result;
   }
 
   return {readSnapshot,commitSnapshot,load,isConfigured,isConnected,account,startOAuth,handleCallback,completeOAuthFromCode,disconnect};
@@ -2749,7 +2771,7 @@ DBX.load();
 
 // Receive OAuth code from relay.html (popup postMessage flow)
 window.addEventListener('message', async (e) => {
-  if (!e.data || e.data.type !== 'dropbox_oauth_callback') return;
+  if (e.origin!==location.origin || !e.data || e.data.type !== 'dropbox_oauth_callback') return;
   if (e.data.error) { showToast('Dropbox cancelled'); return; }
   if (!e.data.code) return;
   const ok = await DBX.completeOAuthFromCode(e.data.code);
@@ -2769,61 +2791,74 @@ function applyPulledState() {
   refreshAW();
   buildTimeline();
   EI = Math.floor(Math.random() * DEFAULT_ENC.length);
-  render(autoWeekId());
+  render(getWeek(CW)?CW:autoWeekId());
+  if(document.getElementById('ibOverlay')?.classList.contains('open'))renderIdeaBank();
+  if(document.getElementById('ydtOverlay')?.classList.contains('open'))buildYouDidThat();
   if (document.getElementById('listOverlay')?.classList.contains('open')) renderTheList();
 }
 
-function setSyncStatus(status) {
-  if (hqSync.issue && status==='idle') status='error';
-  const dot = document.getElementById('syncDot');
-  const msg = document.getElementById('dbxSyncMsg');
-  if (dot) dot.className = 'sync-dot sync-' + status;
-  if (msg) {
-    if (status==='syncing') msg.textContent='Syncing...';
-    else if (status==='idle') msg.textContent='Up to date';
-    else if (status==='error') msg.textContent=hqSync.issue || 'Sync paused — your existing copies were kept';
-    else msg.textContent='';
+function hqExport(){exportData();}
+function openSyncSettings(){
+  updateSyncUI();
+  setSyncStatus(hqSync.busy?'syncing':'idle');
+  document.getElementById('hqSettings').showModal();
+}
+function setSyncStatus(status){
+  const connected=DBX.isConnected();
+  const pending=localStorage.getItem(HOLD);
+  const msg=document.getElementById('dbxSyncMsg');
+  if(!msg)return;
+  const text= hqSync.last?'Last checked at '+new Date(hqSync.last).toLocaleTimeString():'Waiting for the first sync.';
+  const dirty=localStorage.getItem(KEY4)!==localStorage.getItem(BASE);
+  msg.textContent=status==='syncing'?'Checking Dropbox…':hqSync.issue||
+    (!connected?'Changes stay on this device until you connect.':
+      status==='editing'?'Finish editing to update this screen.':
+      pending?'Restore pending. Compare your copies.':
+      dirty?'Changes waiting to sync.':text);
+  document.getElementById('syncNow').disabled=!!pending||status==='syncing';
+  for(const button of document.querySelectorAll('#compare,#replaceOptions button,#dbxDisconnectBtn'))button.disabled=status==='syncing';
+  document.getElementById('hqArchive').textContent='Archived weeks ('+(gs4()?.archivedWeeks||[]).length+')';
+}
+function updateSyncUI(){
+  const connected=DBX.isConnected(),acct=DBX.account();
+  document.getElementById('dbxConnStatus').textContent=connected?'Connected to Dropbox':'Not connected';
+  document.getElementById('dbxAcct').textContent=connected?(acct?.email||acct?.name||''):'';
+  document.getElementById('dbxConnectBtn').hidden=connected;
+  for(const id of ['syncNow','compare','replaceOptions','dbxDisconnectBtn'])document.getElementById(id).hidden=!connected;
+  document.getElementById('oldCopies').hidden=!localStorage.getItem(LEGACY);
+  setSyncStatus('idle');
+}
+async function dbxConnect(){try{await DBX.startOAuth();}catch(e){hqIssue(Error('Could not connect. Try again when online.'));}}
+async function dbxDisconnect(){
+  if(hqSync.busy||!confirm('Disconnect Dropbox on this device? Your tasks will stay here.'))return;
+  await DBX.disconnect();
+  hqSync.last=0;hqSync.issue='';updateSyncUI();
+}
+function hqDayValue(task){return DAYS.includes(task.day)?task.day:'';}
+function hqDayPicker(id,value=''){
+  const sel=document.getElementById(id);
+  sel.replaceChildren(new Option('Any day this week',''),...DAYS.map(day=>new Option(day,day)));
+  sel.value=value;
+}
+function hqGrouped(items,host,append){
+  const rows=items.filter(t=>!t.done&&!t.dtl);
+  if(!rows.some(hqDayValue)){rows.forEach(append);return;}
+  for(const day of [...DAYS,'']){
+    const group=rows.filter(t=>hqDayValue(t)===day);
+    if(!group.length)continue;
+    const title=document.createElement('li');title.className='hq-day-heading';
+    title.textContent=day||'Any day this week';host.append(title);
+    group.forEach(append);
   }
 }
-
-function updateSyncUI() {
-  const connected = DBX.isConnected();
-  const acct = DBX.account();
-  const el = document.getElementById('dbxConnStatus');
-  const acctEl = document.getElementById('dbxAcct');
-  const connectBtn = document.getElementById('dbxConnectBtn');
-  const disconnectBtn = document.getElementById('dbxDisconnectBtn');
-  if (el) el.textContent = connected ? 'Connected to Dropbox' : 'Not connected';
-  if (acctEl) acctEl.textContent = connected && acct ? acct.email || acct.name || '' : '';
-  if (connectBtn) connectBtn.style.display = connected ? 'none' : 'block';
-  if (disconnectBtn) disconnectBtn.style.display = connected ? 'block' : 'none';
-  const dot = document.getElementById('syncDot');
-  if (dot) dot.className = 'sync-dot sync-' + (connected ? 'idle' : 'off');
-}
-
-function openSyncSettings() {
-  updateSyncUI();
-  const msg = document.getElementById('dbxSyncMsg');
-  if (msg) msg.textContent = hqSync.issue || (DBX.isConnected() ? 'Connected to Dropbox' : 'Not connected');
-  document.getElementById('syncModal').classList.add('open');
-}
-
-async function dbxConnect() { try { await DBX.startOAuth(); } catch(e) { alert('Connect error: ' + e.message); } }
-
-async function dbxDisconnect() {
-  await DBX.disconnect();
-  updateSyncUI();
-  setSyncStatus('off');
-  showToast('Dropbox disconnected');
-}
-
-
-
-
-
-function dbxReset() {
-  localStorage.removeItem('akq_hq_dbx_fileid');
-  showToast('Reset complete — reconnect Dropbox');
+function hqShift(week,id,delta){
+  const items=getItems(week),i=items.findIndex(t=>t.id===id);
+  if(i<0)return;
+  for(let j=i+delta;items[j];j+=delta){
+    if(items[j].done||items[j].dtl||hqDayValue(items[i])!==hqDayValue(items[j]))continue;
+    [items[i],items[j]]=[items[j],items[i]];
+    saveItems(week,items);break;
+  }
 }
 
 // ─── INIT ─────────────────────────────────────────────────────────────────────
@@ -2833,17 +2868,17 @@ buildTimeline();
 EI = Math.floor(Math.random() * DEFAULT_ENC.length);
 render(autoWeekId());
 
+hqStart();
 // Dropbox: handle OAuth callback (mobile page-redirect), then boot pull
 (async () => {
-  const justConnected = await DBX.handleCallback();
+  const justConnected = await DBX.handleCallback().catch(()=>{hqIssue(Error('Dropbox sign-in failed. Reconnect in Settings.'));return false;});
   if (justConnected) { updateSyncUI(); showToast('Dropbox connected'); }
   if (DBX.isConnected()) {
     setSyncStatus('syncing');
-    await performDropboxPull();
+    await hqSync.packed;await performDropboxPull();
     setSyncStatus('idle');
   }
-  _isFirstRender = false;
-  setInterval(performDropboxPull, 10000);
+
   document.addEventListener('visibilitychange', async () => {
     if (!document.hidden) {
       // Check for pending OAuth code stored by relay.html (when window.opener was stripped by iOS)
@@ -2889,6 +2924,7 @@ function confirmDeleteWeek() {
   const v4 = gs4() || { weekThemes:{}, weeks:{}, deletedWeeks:[], customWeeks:[] };
   if (!v4.deletedWeeks) v4.deletedWeeks = [];
   if (!v4.customWeeks) v4.customWeeks = [];
+  v4.weekVisibility={...v4.weekVisibility,[CW]:'hidden'};
   if (CW.startsWith('c_')) {
     v4.customWeeks = v4.customWeeks.filter(w => w.id !== CW);
   } else {
@@ -2907,6 +2943,7 @@ function archiveWeek() {
   const v4 = gs4() || { weekThemes:{}, weeks:{}, deletedWeeks:[], archivedWeeks:[], customWeeks:[] };
   if (!v4.archivedWeeks) v4.archivedWeeks = [];
   if (!v4.archivedWeeks.includes(CW)) v4.archivedWeeks.push(CW);
+  v4.weekVisibility={...v4.weekVisibility,[CW]:'hidden'};
   ss4(v4);
   refreshAW();
   buildTimeline();
@@ -2943,6 +2980,7 @@ function openArchivedModal() {
 function unarchiveWeek(id) {
   const v4 = gs4() || {};
   v4.archivedWeeks = (v4.archivedWeeks || []).filter(i => i !== id);
+  v4.weekVisibility={...v4.weekVisibility,[id]:'visible'};
   ss4(v4);
   closeModal('archivedModal');
   refreshAW();

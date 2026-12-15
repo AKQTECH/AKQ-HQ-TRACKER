@@ -3,7 +3,7 @@
 // in index.html's `navigator.serviceWorker.register('service-worker.js?v=...')`
 // so the browser actually re-fetches THIS file. Otherwise iOS/Safari may keep
 // the prior SW byte-identical and the "new" deploy never takes effect.
-const VERSION = 'akq-hq-v55';
+const VERSION = 'akq-hq-v56';
 
 const ASSETS = [
   './',
@@ -25,7 +25,7 @@ self.addEventListener('install', event => {
 self.addEventListener('activate', event => {
   event.waitUntil(
     caches.keys().then(keys =>
-      Promise.all(keys.filter(k => k !== VERSION).map(k => caches.delete(k)))
+      Promise.all(keys.filter(k => k.startsWith('akq-hq-v') && k !== VERSION).map(k => caches.delete(k)))
     ).then(() => self.clients.claim())
   );
 });
