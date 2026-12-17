@@ -476,7 +476,7 @@ body:has(#hqSettings[open]){overflow:hidden}
 #hqSettings header,#hqSettings footer{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
 #hqSettings h1{margin:0;font-size:30px;letter-spacing:-.04em}
 #hqSettings section{padding:24px 0;border-bottom:1px solid #965b6d40}
-#hqSettings h2,#hqSettings footer,#hqSettings button,#hqSettings summary,.hq-day-heading{font:800 11px/1.4 'DM Sans',sans-serif;letter-spacing:.1em;text-transform:uppercase}
+#hqSettings h2,#hqSettings footer,#hqSettings button,#hqSettings summary,.hq-section-heading{font:800 11px/1.4 'DM Sans',sans-serif;letter-spacing:.1em;text-transform:uppercase}
 #hqSettings h2{margin:0 0 12px}
 #hqSettings p{margin:4px 0 14px;overflow-wrap:anywhere}
 #hqSettings .hq-actions{display:flex;flex-wrap:wrap;gap:8px}
@@ -488,14 +488,11 @@ body:has(#hqSettings[open]){overflow:hidden}
 #hqSettings footer{margin-top:18px;font-size:10px}
 #hqSettings footer button{border:0;padding:0}
 #dbxAcct{overflow-wrap:anywhere}
-.hq-day-heading{list-style:none;padding:24px 0 6px;letter-spacing:.14em}
-.hq-day-heading:first-child{padding-top:4px}
-.hq-day-picker{display:block;margin-top:10px}
-.hq-day-picker[hidden]{display:none}
-.hq-day-picker select{display:block;width:100%;margin-top:6px}
+.hq-section-heading{list-style:none;padding:24px 0 6px;letter-spacing:.14em}
+.hq-section-heading:first-child{padding-top:4px}
 .task-actions:focus-within{opacity:1}
 @media(pointer:coarse){.hq-gear{height:44px;width:44px}.task-row .task-actions{opacity:1}}
-#taskList .hq-day-heading{padding-left:22px}
+#taskList .hq-section-heading{padding-left:22px}
 #hqSettings button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 #hqSettings button[hidden],#hqSettings details[hidden]{display:none}
 .task-row .task-drag-handle{width:32px;height:40px;margin:-9px -8px -9px -10px;touch-action:none;user-select:none;-webkit-touch-callout:none;color:var(--pink)}
@@ -505,13 +502,22 @@ body:has(#hqSettings[open]){overflow:hidden}
 .hq-moving{position:fixed;z-index:9000;pointer-events:none;max-width:min(65vw,360px);white-space:nowrap;text-overflow:ellipsis;overflow:hidden;padding:8px 14px;border-radius:9px;background:#c55c6b;color:#f7c6e5;font:700 14px/1.4 'DM Sans',sans-serif}
 .hq-before{box-shadow:inset 0 2px var(--pink)}
 .hq-after{box-shadow:inset 0 -2px var(--pink)}
-.hq-day-heading.hq-empty{padding-top:14px;padding-bottom:14px;opacity:.7}
+.hq-section-heading.hq-empty{padding-top:14px;padding-bottom:14px;opacity:.7}
 #mergeReview{padding:18px 0 0}
 #mergeReview fieldset{min-width:0;border:1px solid #965b6d80;border-radius:10px;margin:12px 0;padding:10px}
 #mergeReview legend{font-weight:700;overflow-wrap:anywhere;max-width:100%}
 #mergeReview label{display:flex;align-items:center;gap:10px;min-height:44px;overflow-wrap:anywhere}
 #mergeReview input{flex:none;accent-color:#965b6d}
 #hqSettings #mergeResult{margin:12px 0 0}
+.hq-section-heading{overflow-wrap:anywhere}
+.hq-category-picker{min-width:0;margin:0 0 14px}
+.hq-category-picker [hidden]{display:none!important}
+.hq-category-picker .modal-select,.hq-category-picker .modal-input{display:block;min-width:0;max-width:100%;margin:0}
+.hq-category-picker .modal-lbl-row{flex-wrap:wrap;gap:6px}
+.hq-category-picker .modal-lbl,.hq-category-picker .modal-lbl-link{font:800 10px/1.5 'DM Sans',sans-serif;letter-spacing:.1em;text-transform:uppercase}
+.hq-category-error{margin:5px 0;font-size:13px;color:var(--hot)}
+.overlay .modal-acts button:disabled{opacity:.45;cursor:default}
+@media (pointer:coarse){.hq-category-picker .modal-input,.hq-category-picker .modal-select{font-size:16px}.hq-category-picker .modal-lbl-link{padding-block:8px}}
 </style></head>
 <body>
 <dialog id="hqSettings" aria-labelledby="settingsTitle">
@@ -552,7 +558,7 @@ body:has(#hqSettings[open]){overflow:hidden}
     </div>
    </details>
   </section>
-  <footer><span>HQ Mobile AKQ v58</span><button id="dbxDisconnectBtn" onclick="dbxDisconnect()">Disconnect Dropbox</button></footer>
+  <footer><span>HQ Mobile AKQ v59</span><button id="dbxDisconnectBtn" onclick="dbxDisconnect()">Disconnect Dropbox</button></footer>
  </div>
 </dialog>
 
@@ -660,10 +666,12 @@ body:has(#hqSettings[open]){overflow:hidden}
     <span class="modal-lbl">Task text</span>
     <input class="modal-input" id="taskMgmtText" type="text" placeholder="Task description...">
     <div class="modal-lbl-row">
-      <span class="modal-lbl">Category</span>
-      <button class="modal-lbl-link" onclick="openCatsModal()">Edit categories</button>
+      <span class="modal-lbl">Label</span>
+      <button class="modal-lbl-link" onclick="openCatsModal()">Edit labels</button>
     </div>
-    <select class="modal-select" id="taskMgmtCat"></select><label class="hq-day-picker"><span class="modal-lbl">Day · optional</span><select class="modal-select" id="editDay"></select></label><div class="modal-row-btns" style="margin:12px 0;gap:8px"><button class="task-note-btn" onclick="document.getElementById('taskMgmtModal').classList.remove('open');hqOpenChecklist(CW,MGMT_ID)">Checklist notes</button><button class="task-note-btn" onclick="document.getElementById('taskMgmtModal').classList.remove('open');openStatusModal(MGMT_ID,event)">Status note</button></div>
+    <select class="modal-select" aria-label="Label" id="taskMgmtCat"></select>
+    <div class="hq-category-picker" id="editSection"></div>
+    <div class="modal-row-btns" style="margin:12px 0;gap:8px"><button class="task-note-btn" onclick="document.getElementById('taskMgmtModal').classList.remove('open');hqOpenChecklist(CW,MGMT_ID)">Checklist notes</button><button class="task-note-btn" onclick="document.getElementById('taskMgmtModal').classList.remove('open');openStatusModal(MGMT_ID,event)">Status note</button></div>
     <div class="modal-divider"></div>
     <div class="mgmt-reorder">
       <button onclick="mgmtMoveUp()">↑ Move Up</button>
@@ -689,10 +697,10 @@ body:has(#hqSettings[open]){overflow:hidden}
 <div class="overlay" id="catsModal" onclick="bgClose(event)" style="z-index:6100;">
   <div class="modal">
     <div class="modal-handle"></div>
-    <div class="modal-title">Manage Categories</div>
+    <div class="modal-title">Manage Labels</div>
     <ul id="catsList" style="list-style:none;margin:0 0 14px;padding:0;max-height:260px;overflow-y:auto;"></ul>
     <div style="display:flex;gap:8px;margin-bottom:4px;">
-      <input class="modal-input" id="catNewInput" type="text" placeholder="New category name..." style="margin-bottom:0;flex:1;" onkeydown="if(event.key==='Enter')addCat()">
+      <input class="modal-input" id="catNewInput" type="text" placeholder="New label name..." style="margin-bottom:0;flex:1;" onkeydown="if(event.key==='Enter')addCat()">
       <button class="mbtn-primary" onclick="addCat()" style="white-space:nowrap;padding:12px 14px;">Add</button>
     </div>
     <div class="modal-acts">
@@ -705,13 +713,13 @@ body:has(#hqSettings[open]){overflow:hidden}
 <div class="overlay" id="catPickModal" onclick="bgClose(event)">
   <div class="modal">
     <div class="modal-handle"></div>
-    <div class="modal-title">Pick a category</div>
+    <div class="modal-title">Pick a label</div>
     <div class="modal-sub" id="catPickSub">—</div>
     <div class="modal-lbl-row">
-      <span class="modal-lbl">Category</span>
-      <button class="modal-lbl-link" onclick="openCatsModal()">Edit categories</button>
+      <span class="modal-lbl">Label</span>
+      <button class="modal-lbl-link" onclick="openCatsModal()">Edit labels</button>
     </div>
-    <select class="modal-select" id="catPickSel"></select><label class="hq-day-picker"><span class="modal-lbl">Day · optional</span><select class="modal-select" id="addDay"></select></label>
+    <select class="modal-select" aria-label="Label" id="catPickSel"></select>
     <div class="modal-acts">
       <button class="mbtn-primary" onclick="confirmAddTask()">Add task</button>
       <button class="mbtn-ghost" onclick="cancelAddTask()">Cancel</button>
@@ -1014,6 +1022,7 @@ function hqParse(raw) {
   }
   if (state.customWeeks !== undefined && (!Array.isArray(state.customWeeks) || state.customWeeks.some(w=>!w || typeof w.id!=='string' || typeof w.start!=='string' || typeof w.end!=='string'))) throw Error('Invalid custom weeks. Existing tasks were kept.');
   if (state.weekThemes !== undefined && (!state.weekThemes || typeof state.weekThemes!=='object' || Array.isArray(state.weekThemes))) throw Error('Invalid week themes. Existing tasks were kept.');
+  if(state.taskSections!==undefined&&(!Array.isArray(state.taskSections)||state.taskSections.some(n=>typeof n!=='string')))throw Error('Invalid category list. Both copies were kept.');
   if (state.cats !== undefined && !Array.isArray(state.cats)) throw Error('Invalid categories. Existing tasks were kept.');
   for(const task of groups.flat()) if(task.checklist!==undefined && (!Array.isArray(task.checklist) || task.checklist.some(row=>!row || typeof row.id!=='string' || typeof row.text!=='string' || !row.text.trim() || typeof row.done!=='boolean') || new Set(task.checklist.map(row=>row.id)).size!==task.checklist.length)) throw Error('Invalid checklist. Existing tasks were kept.');
   if(Object.values(state.weekThemes||{}).some(name=>typeof name!=='string'))throw Error('Invalid week name. Both copies were kept.');
@@ -1046,7 +1055,37 @@ function hqMissing(before, after) {
 // The pre-v56 recovery log is never appended to or used for sync.
 const BASE='hq-sync-base-v50', HOLD='hq-restore-pending-v50', LEGACY='hq-recovery-v50';
 const hqSync={busy:false, again:false, issue:'', last:0, conflict:false};
-const DAYS=['Monday','Tuesday','Wednesday','Thursday','Friday','Saturday','Sunday'];
+// cat is the existing label pill. section is the optional heading above rows.
+// Read old day assignments in place, without rewriting tasks on startup.
+function hqCleanSection(value){
+  return typeof value==='string'?value.normalize('NFC').trim().replace(/\s+/g,' '):'';
+}
+function hqSectionKey(value){
+  return hqCleanSection(value).toUpperCase();
+}
+function hqSection(task){
+  return hqCleanSection(task.section??task.day);
+}
+function hqSectionNames(...lists){
+  const names=new Map();
+  for(const list of lists)for(const value of list||[]){
+    const name=hqCleanSection(value),key=hqSectionKey(name);
+    if(name&&key!=='ALL'&&!names.has(key))names.set(key,name);
+  }
+  return [...names.values()].sort((a,b)=>a.localeCompare(b,'en',{sensitivity:'base',numeric:true}));
+}
+function hqCatalog(state){
+  return hqSectionNames(state.taskSections,hqTasks(state).map(hqSection));
+}
+function hqSetSection(state,item,value){
+  const old=hqSection(item),name=hqCleanSection(value);
+  if(hqSectionKey(old)===hqSectionKey(name))return;
+  const names=hqSectionNames(state.taskSections,[old,name]);
+  if(names.length)state.taskSections=names;
+  delete item.day;
+  if(name)item.section=name;else delete item.section;
+}
+
 async function hqUnpack(raw){
   if(!raw?.startsWith('gzip:'))return raw;
   const bytes=Uint8Array.from(atob(raw.slice(5)),c=>c.charCodeAt(0));
@@ -1138,8 +1177,9 @@ function hqMerge(base,local,remote,resolve){
     const [b,l,r]=[base,local,remote].map(s=>new Set(s?.[key]||[]));
     return [...new Set([...r,...l])].filter(k=>field(b.has(k),l.has(k),r.has(k),key+' '+k));
   }
-  const meta=({weeks,masterList,lastModified,archivedWeeks,deletedWeeks,cats,ideas,customWeeks,weekThemes,...rest}={})=>rest;
+  const meta=({weeks,masterList,lastModified,archivedWeeks,deletedWeeks,cats,ideas,customWeeks,weekThemes,taskSections,...rest}={})=>rest;
   const result=structuredClone(fields(meta(base),meta(local),meta(remote),''));
+  if(local.taskSections||remote.taskSections)result.taskSections=hqSectionNames(remote.taskSections,local.taskSections);
   // A blank legacy device is not an instruction to erase week titles.
   result.weekThemes={};
   for(const id of keysOf(local.weekThemes,remote.weekThemes)){
@@ -1279,6 +1319,7 @@ function hqReceive(local,remote,previous){
       (result[key]??=[]).push(row);
     }
   }
+  if(remote.taskSections)result.taskSections=hqSectionNames(remote.taskSections,local.taskSections);
   // Respect archives for newly received weeks without hiding local work.
   for(const key of ['archivedWeeks','deletedWeeks']){
     for(const id of remote[key]||[]){
@@ -1438,6 +1479,10 @@ function hqPartial(local,cloud,previous){
       const arr=s.ideas??=[],i=arr.findIndex(x=>x.id===id);
       if(i<0)arr.push(value);else arr[i]=value;
     }
+  }
+  if(local.taskSections||cloud.taskSections){
+    const names=hqSectionNames(cloud.taskSections,local.taskSections);
+    for(const side of sides)side.taskSections=names;
   }
   return {device:sides[0],dropbox:sides[1],blocked};
 }
@@ -1792,17 +1837,14 @@ function toggleItemDone(weekId, itemId, x, y) {
   saveItems(weekId, items); render(weekId);
 }
 function deleteItem(weekId,itemId){hqDelete(weekId,itemId);}
-function editItem(weekId, itemId, text, cat, dtl, blocker, day) {
-  const items = getItems(weekId);
-  const item = items.find(it => it.id === itemId);
-  if (item) {
-    item.text = text; item.cat = cat;
-    if(day)item.day=day;else if(day==='')delete item.day;
-    if (dtl !== undefined) item.dtl = !!dtl;
-    if (dtl) item.blocker = blocker || '';
-    else delete item.blocker;
-  }
-  saveItems(weekId, items);
+function editItem(weekId,itemId,text,cat,dtl,blocker,section){
+  const state=gs4(),item=state.weeks[weekId]?.items.find(t=>t.id===itemId);
+  if(!item||!text.trim())return;
+  item.text=text.trim();item.cat=cat;
+  if(section!==undefined)hqSetSection(state,item,section);
+  if(dtl!==undefined)item.dtl=!!dtl;
+  if(dtl)item.blocker=blocker||'';else delete item.blocker;
+  ss4(state);
 }
 function moveItemUp(week,id){hqShift(week,id,-1);}
 function moveItemDown(week,id){hqShift(week,id,1);}
@@ -1822,9 +1864,9 @@ function carryForward(weekId, itemId) {
   if (wIdx < 0 || wIdx >= AW.length - 1) return;
   rescheduleItem(weekId, itemId, AW[wIdx + 1].id);
 }
-function addNewItem(weekId, text, cat, day='') {
+function addNewItem(weekId, text, cat) {
   const items = getItems(weekId);
-  items.push({ ...(day?{day}:{}),id:genId(weekId+'_u'), text, cat:cat||'admin', done:false, note:'', builtin:false });
+  items.push({ id:genId(weekId+'_u'), text, cat:cat||'admin', done:false, note:'', builtin:false });
   saveItems(weekId, items);
 }
 function setItemNote(weekId, itemId, note) {
@@ -1994,8 +2036,8 @@ function openTaskMgmt(itemId, e) {
   const item = getItems(CW).find(it => it.id === itemId);
   if (!item) return;
   document.getElementById('taskMgmtSub').textContent = item.text.length > 60 ? item.text.slice(0,58)+'…' : item.text;
-  hqDayPicker('editDay',hqDayValue(item));
   document.getElementById('taskMgmtText').value = item.text;
+  hqEditSection(item);
   buildCatSelect('taskMgmtCat', item.cat || 'custom');
   const sel = document.getElementById('taskReschedSel');
   sel.innerHTML = '<option value="">— pick a week —</option>';
@@ -2007,7 +2049,9 @@ function mgmtSave() {
   const text = document.getElementById('taskMgmtText').value.trim();
   const cat  = document.getElementById('taskMgmtCat').value;
   if (!text) { document.getElementById('taskMgmtText').style.borderColor = 'var(--hot)'; return; }
-  editItem(CW, MGMT_ID, text, cat, false, '',document.getElementById('editDay').value);
+  const section=document.getElementById('editSection').read();
+  if(section===null)return;
+  editItem(CW, MGMT_ID, text, cat, false, '',section);
   const toWeek = document.getElementById('taskReschedSel').value;
   if (toWeek) { rescheduleItem(CW, MGMT_ID, toWeek); }
   closeModal('taskMgmtModal'); render(CW);
@@ -2028,7 +2072,9 @@ function moveMgmtTaskToList() {
   const text = document.getElementById('taskMgmtText').value.trim() || items[idx].text;
   const cat = document.getElementById('taskMgmtCat').value || items[idx].cat || 'admin';
   const item=items.splice(idx,1)[0];
-  delete item.day;
+  const section=document.getElementById('editSection').read();
+  if(section===null)return;
+  hqSetSection(state,item,section);
   state.masterList=[{...item,text,cat,downLine:!!item.dtl,createdAt:item.createdAt||new Date().toISOString()},...(state.masterList||[])];
   ss4(state);
   closeModal('taskMgmtModal');
@@ -2139,7 +2185,6 @@ let _pendingTaskText = null, _pendingTaskMode = 'week';
 function openCategoryPick(text, mode) {
   _pendingTaskText = text;
   _pendingTaskMode = mode || 'week';
-  hqDayPicker('addDay');document.getElementById('addDay').parentElement.hidden=mode==='list';
   document.getElementById('catPickSub').textContent = text.length > 60 ? text.slice(0,58)+'…' : text;
   buildCatSelect('catPickSel', 'admin');
   document.getElementById('catPickModal').classList.add('open');
@@ -2160,7 +2205,7 @@ function confirmAddTask() {
     const listDownLine = document.getElementById('listDownLine');
     if (listDownLine) listDownLine.checked = false;
   } else {
-    addNewItem(CW, _pendingTaskText, cat,document.getElementById('addDay').value);
+    addNewItem(CW, _pendingTaskText, cat);
     document.getElementById('addInput').value = '';
   }
   _pendingTaskText = null;
@@ -2534,14 +2579,17 @@ function toggleMasterListDownLine(id) {
   saveMasterList(list);
   renderTheList();
 }
-function renameMasterListItem(id, text, refresh = true) {
+function renameMasterListItem(id, text, refresh = true, section) {
   const value = text.trim();
   if (!value) { showToast('Enter a task name'); return false; }
   const list = getMasterList();
   const item = list.find(entry => entry.id === id);
   if (!item) { showToast('This task is no longer in THE LIST'); return false; }
-  if (item.text !== value) { item.text = value; saveMasterList(list); }
-  if (refresh) { renderTheList(); showToast('Task renamed'); }
+  const state=gs4();
+  item.text=value;
+  if(section!==undefined)hqSetSection(state,item,section);
+  state.masterList=list;ss4(state);
+  if (refresh) { renderTheList(); showToast('Task saved'); }
   return true;
 }
 function deleteMasterListItem(id) {
@@ -2623,7 +2671,7 @@ function renderTheList() {
     const top = document.createElement('div'); top.className = 'list-card-top';
     const name = document.createElement('div'); name.className = 'ib-card-text hq-task-name'; name.textContent = item.text;
     name.tabIndex = 0; name.setAttribute('role','button'); name.setAttribute('aria-expanded','false');
-    name.setAttribute('aria-label',item.text + ' — rename or assign to a week'); name.title = 'Double-click to edit task, notes or week';
+    name.setAttribute('aria-label',item.text + ' — edit task, category or week'); name.title = 'Double-click to edit task, notes or week';
     const remove = document.createElement('button'); remove.className = 'ib-del-btn'; remove.textContent = '✕'; remove.title = 'Remove'; remove.setAttribute('aria-label','Remove ' + item.text); remove.onclick = () => deleteMasterListItem(item.id);
     top.append(name,remove);
     const meta = document.createElement('div'); meta.className = 'ib-card-meta';
@@ -2636,24 +2684,33 @@ function renderTheList() {
     const label = document.createElement('label'); label.className = 'modal-lbl'; label.textContent = 'Task name'; label.htmlFor = 'listRename_' + item.id;
     const rename = document.createElement('input'); rename.className = 'modal-input list-rename-input'; rename.id = label.htmlFor; rename.type = 'text'; rename.value = item.text;
     const actions = document.createElement('div'); actions.className = 'list-rename-actions';
-    const save = document.createElement('button'); save.className = 'list-assign-btn'; save.textContent = 'Save name'; save.disabled = true;
+    const save = document.createElement('button'); save.className = 'list-assign-btn'; save.textContent = 'Save changes'; save.disabled = true;
     const cancel = document.createElement('button'); cancel.className = 'list-assign-btn list-editor-cancel'; cancel.textContent = 'Cancel';
     const assignment = document.createElement('div'); assignment.className = 'list-assign-row';
     const select = document.createElement('select'); select.className = 'modal-select list-week-select'; select.id = 'listWeekSel_' + item.id; select.setAttribute('aria-label','Assign ' + item.text + ' to a week');
     select.innerHTML = '<option value="">Choose a week…</option>' + listWeekOptions(CW); select.value = '';
     const assign = document.createElement('button'); assign.className = 'list-assign-btn'; assign.textContent = 'Add to Week'; assign.disabled = true;
-    const validate = () => { save.disabled = !rename.value.trim() || rename.value.trim() === item.text; assign.disabled = !select.value || !rename.value.trim(); };
-    rename.oninput = validate; select.onchange = validate;
-    save.onclick = () => { if (!save.disabled) renameMasterListItem(item.id,rename.value); };
-    assign.onclick = () => { if (!assign.disabled && renameMasterListItem(item.id,rename.value,false)) assignMasterListItem(item.id); };
-    const close = () => {editor.hidden = true; name.setAttribute('aria-expanded','false'); rename.value = item.text; select.value = ''; validate(); name.focus();};
-    const open = () => {editor.hidden = false; name.setAttribute('aria-expanded','true'); rename.focus();};
+    const picker=document.createElement('div');picker.className='hq-category-picker';picker.id='listSection_'+item.id;
+    const validate=()=>{
+      const section=picker.read();
+      const invalid=!rename.value.trim()||section===null;
+      save.disabled=invalid||(rename.value.trim()===item.text&&hqSectionKey(section)===hqSectionKey(hqSection(item)));
+      assign.disabled=invalid||!select.value;
+    };
+    rename.oninput=validate;select.onchange=validate;
+    save.onclick=()=>{if(!save.disabled)renameMasterListItem(item.id,rename.value,true,picker.read());};
+    assign.onclick=()=>{if(!assign.disabled&&renameMasterListItem(item.id,rename.value,false,picker.read()))assignMasterListItem(item.id);};
+    const close=()=>{editor.hidden=true;name.setAttribute('aria-expanded','false');rename.value=item.text;select.value='';name.focus();};
+    const open=()=>{
+      if(editor.hidden)hqCategoryPicker(picker,item,validate);
+      editor.hidden=false;name.setAttribute('aria-expanded','true');rename.focus();
+    };
     cancel.onclick = close;
     rename.onkeydown = e => {if(e.key === 'Enter'){e.preventDefault();save.click();}else if(e.key === 'Escape'){e.preventDefault();close();}};
     name.ondblclick = open;
     name.onclick = () => {if(matchMedia('(pointer: coarse)').matches) open();};
     name.onkeydown = e => {if(e.key === 'Enter' || e.key === ' '){e.preventDefault();editor.hidden ? open() : close();}};
-    actions.append(save,cancel); assignment.append(select,assign); editor.append(label,rename,actions,assignment);
+    actions.append(save,cancel); assignment.append(select,assign); editor.append(label,rename,picker,actions,assignment);
     const notes=document.createElement('button');notes.type='button';notes.className='task-note-btn';notes.textContent=(item.checklist||[]).length?'edit notes':'+ add notes';notes.onclick=()=>hqOpenChecklist('list',item.id);
     editor.append(notes); card.append(top,meta,editor); hqMountChecklist(card,name,item,'list'); container.append(card);
   });
@@ -2938,7 +2995,7 @@ function closeIdeaBank() { document.getElementById('ibOverlay').classList.remove
 // Changing the URL forces the browser to refetch the SW file (the byte-compare
 // alone is not enough on iOS standalone PWAs).
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('service-worker.js?v=58').then(reg => {
+  navigator.serviceWorker.register('service-worker.js?v=59').then(reg => {
     // Force an update check on every load
     reg.update().catch(()=>{});
     // If a new SW is already waiting, tell it to activate now
@@ -3165,35 +3222,84 @@ async function dbxDisconnect(){
   await DBX.disconnect();
   hqSync.last=0;hqSync.issue='';hqSync.cloud=null;updateSyncUI();
 }
-function hqDayValue(task){return DAYS.includes(task.day)?task.day:'';}
-function hqDayPicker(id,value=''){
-  const sel=document.getElementById(id);
-  sel.replaceChildren(new Option('No day assigned',''),...DAYS.map(day=>new Option(day,day)));
-  sel.value=value;
+function hqCategoryPicker(host,item,changed){
+  const names=hqCatalog(gs4()),original=hqSection(item);
+  host.replaceChildren();
+  const header=document.createElement('div');header.className='modal-lbl-row';
+  const label=document.createElement('label');label.className='modal-lbl';label.textContent='Category · optional';
+  const create=document.createElement('button');create.className='modal-lbl-link';create.type='button';
+  const select=document.createElement('select');select.className='modal-select';
+  const input=document.createElement('input');input.type='text';input.className='modal-input';input.placeholder='Category name';
+  input.maxLength=64;input.autocomplete='off';
+  const error=document.createElement('div');error.className='hq-category-error';error.setAttribute('role','status');
+  select.id=host.id+'Select';input.id=host.id+'Name';
+  select.add(new Option('None · All',''));
+  for(const name of names)select.add(new Option(name,name));
+  select.value=names.find(n=>hqSectionKey(n)===hqSectionKey(original))||'';
+  const read=()=>{
+    if(input.hidden)return select.value;
+    const value=hqCleanSection(input.value),key=hqSectionKey(value);
+    if(!value||key==='ALL')return null;
+    return names.find(n=>hqSectionKey(n)===key)||value;
+  };
+  function validate(){
+    const value=read();
+    const message=value!==null?'':hqSectionKey(input.value)==='ALL'?'All is for uncategorized tasks. Choose another name.':'Enter a category name.';
+    error.textContent=message;error.hidden=!message;input.setCustomValidity(message);
+    changed(value);
+  }
+  function mode(creating){
+    select.hidden=creating;input.hidden=!creating;
+    create.textContent=creating?'Cancel':'+ New category';
+    label.htmlFor=creating?input.id:select.id;
+    if(!creating)input.value='';
+    validate();
+    if(creating)input.focus();
+  }
+  create.onclick=()=>mode(input.hidden);
+  select.onchange=validate;input.oninput=validate;
+  header.append(label,create);host.append(header,select,input,error);
+  host.read=read;
+  mode(false);
+}
+function hqEditSection(item){
+  const host=document.getElementById('editSection');
+  const modal=host.closest('.modal');
+  const text=modal.querySelector('[id^="taskMgmtText"]');
+  function validate(value){
+    for(const button of modal.querySelectorAll('[onclick^="mgmtSave"],[onclick^="mgmtCarry"],[onclick^="moveMgmtTaskToList"]')){
+      button.disabled=value===null||!text.value.trim();
+    }
+  }
+  text.oninput=()=>validate(host.read());
+  hqCategoryPicker(host,item,validate);
+  host.querySelector('input').onkeydown=e=>{
+    if(e.key==='Enter'&&!e.isComposing){e.preventDefault();modal.querySelector('[onclick^="mgmtSave"]').click();}
+  };
 }
 function hqGrouped(items,host,append){
   const rows=items.filter(t=>!t.done&&!t.dtl);
   if(!rows.length)return;
-  for(const day of ['',...DAYS]){
-    const group=rows.filter(t=>hqDayValue(t)===day);
-    if(day&&!group.length)continue;
+  const names=hqSectionNames(rows.map(hqSection));
+  for(const section of ['',...names]){
     const title=document.createElement('li');
-    title.className='hq-day-heading';title.dataset.day=day;
-    title.textContent=day||'All';host.append(title);
-    group.forEach(append);
+    title.className='hq-section-heading';title.dataset.section=section;
+    title.textContent=section||'All';host.append(title);
+    rows.filter(t=>hqSectionKey(hqSection(t))===hqSectionKey(section)).forEach(append);
   }
 }
-function hqDrop(week,id,day,target,after){
-  if(week!==CW||day&&!DAYS.includes(day)||id===target)return;
-  const items=getItems(week);
+function hqDrop(week,id,section,target,after){
+  if(week!==CW||id===target)return;
+  const state=gs4(),items=state?.weeks?.[week]?.items;
+  if(!items||section&&!hqCatalog(state).includes(section))return;
   const index=items.findIndex(t=>t.id===id&&!t.done&&!t.dtl);
   if(index<0)return;
   const [moved]=items.splice(index,1);
-  let at=items.findIndex(t=>!t.done&&!t.dtl&&hqDayValue(t)===day&&(!target||t.id===target));
+  const at=items.findIndex(t=>!t.done&&!t.dtl&&hqSectionKey(hqSection(t))===hqSectionKey(section)&&(!target||t.id===target));
   if(at<0&&target)return;
-  if(day)moved.day=day;else delete moved.day;
+  hqSetSection(state,moved,section);
   items.splice(at<0?items.length:at+Number(after),0,moved);
-  saveItems(week,items);
+  ss4(state);
 }
 function hqWireRow(host,li,week,item,open,refresh){
   const label=li.querySelector('.task-label');
@@ -3209,7 +3315,7 @@ function hqWireRow(host,li,week,item,open,refresh){
     const now=Date.now();
     if(now-lastTap<450){lastTap=0;open(item.id,e);}else lastTap=now;
   };
-  li.dataset.task=item.id;li.dataset.day=hqDayValue(item);
+  li.dataset.task=item.id;li.dataset.section=hqSection(item);
   const handle=li.querySelector('.task-drag-handle');
   handle.onpointerdown=e=>{
     if(e.button!==0||!e.isPrimary||hqSync.dragging)return;
@@ -3244,12 +3350,12 @@ function hqWireRow(host,li,week,item,open,refresh){
       hqSync.dragging=true;
       ghost=document.createElement('div');ghost.className='hq-moving';ghost.textContent=item.text;
       document.body.append(ghost);li.classList.add('dragging');
-      for(const day of DAYS){
-        if(host.querySelector('.hq-day-heading[data-day="'+day+'"]'))continue;
+      const present=new Set([...host.querySelectorAll('.hq-section-heading')].map(el=>hqSectionKey(el.dataset.section)));
+      for(const name of hqCatalog(gs4())){
+        if(present.has(hqSectionKey(name)))continue;
         const slot=document.createElement('li');
-        slot.className='hq-day-heading hq-empty';slot.dataset.day=day;slot.textContent=day;
-        const next=[...host.querySelectorAll('.hq-day-heading')].find(h=>DAYS.indexOf(h.dataset.day)>DAYS.indexOf(day));
-        host.insertBefore(slot,next||null);
+        slot.className='hq-section-heading hq-empty';slot.dataset.section=name;slot.textContent=name;
+        host.append(slot);
       }
       tick();
     };
@@ -3265,7 +3371,7 @@ function hqWireRow(host,li,week,item,open,refresh){
       li.classList.remove('dragging');mark?.classList.remove('hq-before','hq-after');
       ghost?.remove();host.querySelectorAll('.hq-empty').forEach(slot=>slot.remove());
       if(ev?.type==='pointerup'&&mark&&li.isConnected&&CW===week){
-        hqDrop(week,item.id,mark.dataset.day,mark.dataset.task,after);
+        hqDrop(week,item.id,mark.dataset.section,mark.dataset.task,after);
         refresh(week);
       }
     }
@@ -3277,7 +3383,7 @@ function hqShift(week,id,delta){
   const items=getItems(week),i=items.findIndex(t=>t.id===id);
   if(i<0)return;
   for(let j=i+delta;items[j];j+=delta){
-    if(items[j].done||items[j].dtl||hqDayValue(items[i])!==hqDayValue(items[j]))continue;
+    if(items[j].done||items[j].dtl||hqSectionKey(hqSection(items[i]))!==hqSectionKey(hqSection(items[j])))continue;
     [items[i],items[j]]=[items[j],items[i]];
     saveItems(week,items);break;
   }
