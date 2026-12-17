@@ -518,6 +518,21 @@ body:has(#hqSettings[open]){overflow:hidden}
 .hq-category-error{margin:5px 0;font-size:13px;color:var(--hot)}
 .overlay .modal-acts button:disabled{opacity:.45;cursor:default}
 @media (pointer:coarse){.hq-category-picker .modal-input,.hq-category-picker .modal-select{font-size:16px}.hq-category-picker .modal-lbl-link{padding-block:8px}}
+.hq-section-handle{
+  display:inline-flex;align-items:center;text-align:left;vertical-align:middle;
+  box-sizing:border-box;max-width:100%;min-height:40px;margin:-12px 0;
+  padding:8px 12px 8px 0;background:transparent;border:0;
+  color:inherit;font:inherit;letter-spacing:inherit;text-transform:inherit;
+  overflow-wrap:anywhere;cursor:grab;touch-action:none;
+  user-select:none;-webkit-user-select:none;-webkit-touch-callout:none;
+}
+.hq-section-handle::before{
+  content:"";flex:none;width:10px;height:15px;margin-right:10px;
+  background:radial-gradient(circle,var(--pink) 1.5px,transparent 1.7px) 0 0/5px 5px;
+}
+.hq-section-handle:active{cursor:grabbing}
+.hq-section-handle:focus-visible{outline:2px solid var(--pink);outline-offset:2px;border-radius:6px}
+.hq-group-moving{opacity:.4}
 </style></head>
 <body>
 <dialog id="hqSettings" aria-labelledby="settingsTitle">
@@ -558,7 +573,7 @@ body:has(#hqSettings[open]){overflow:hidden}
     </div>
    </details>
   </section>
-  <footer><span>HQ Mobile AKQ v59</span><button id="dbxDisconnectBtn" onclick="dbxDisconnect()">Disconnect Dropbox</button></footer>
+  <footer><span>HQ Mobile AKQ v60</span><button id="dbxDisconnectBtn" onclick="dbxDisconnect()">Disconnect Dropbox</button></footer>
  </div>
 </dialog>
 
@@ -1074,6 +1089,49 @@ function hqSectionNames(...lists){
   }
   return [...names.values()].sort((a,b)=>a.localeCompare(b,'en',{sensitivity:'base',numeric:true}));
 }
+// Keep the layout separate from task data. Concurrent layout changes converge
+// by revision and then by key sequence, without affecting task merge choices.
+function hqLayout(week){
+  const value=week?.sectionOrder;
+  if(!Number.isSafeInteger(value?.revision)||value.revision<1||!Array.isArray(value.keys)||
+    !value.keys.every(k=>typeof k==='string'&&k&&k!=='ALL'&&k===hqSectionKey(k))||
+    new Set(value.keys).size!==value.keys.length)return;
+  return value;
+}
+function hqMergeLayouts(target,local,remote){
+  for(const [id,week] of Object.entries(target.weeks)){
+    const a=hqLayout(local.weeks[id]),b=hqLayout(remote.weeks[id]);
+    if(!a&&!b)continue;
+    if(!b||a&&(a.revision>b.revision||a.revision===b.revision&&JSON.stringify(a.keys)>JSON.stringify(b.keys)))week.sectionOrder=a;
+    else week.sectionOrder=b;
+  }
+}
+function hqOrderedSections(rows,week){
+  const names=hqSectionNames(rows.map(hqSection));
+  const order=hqLayout(week);
+  if(!order)return names;
+  const rank=new Map(order.keys.map((k,i)=>[k,i]));
+  const index=name=>rank.get(hqSectionKey(name))??rank.size;
+  return names.sort((a,b)=>index(a)-index(b));
+}
+function hqMoveSection(week,section,target,expected){
+  const state=gs4(),w=state?.weeks?.[week];
+  if(!w||CW!==week)return false;
+  const visible=hqOrderedSections(w.items.filter(t=>!t.done&&!t.dtl),w).map(hqSectionKey);
+  if(!same(visible,expected))return false;
+  const from=visible.indexOf(hqSectionKey(section));
+  if(from<0||from===target||target<0||target>=visible.length)return false;
+  const prior=hqLayout(w);
+  const keys=[...(prior?.keys||[])];
+  for(const key of visible)if(!keys.includes(key))keys.push(key);
+  // Preserve the slots of categories whose tasks are currently completed.
+  const active=new Set(visible);
+  visible.splice(target,0,...visible.splice(from,1));
+  let slot=0;
+  w.sectionOrder={revision:(prior?.revision||0)+1,keys:keys.map(k=>active.has(k)?visible[slot++]:k)};
+  ss4(state);
+  return true;
+}
 function hqCatalog(state){
   return hqSectionNames(state.taskSections,hqTasks(state).map(hqSection));
 }
@@ -1231,10 +1289,11 @@ function hqMerge(base,local,remote,resolve){
     }
     return order.map(id=>merged.get(id)).filter(row=>row?.week===week).map(row=>row.task);
   }
-  const details=w=>{const {items,...extra}=w||{};return extra;};
+  const details=w=>{const {items,sectionOrder,...extra}=w||{};return extra;};
   result.weeks=Object.fromEntries(keysOf(remote.weeks,local.weeks).map(id=>[id,{
     ...fields(details(base?.weeks[id]),details(local.weeks[id]),details(remote.weeks[id]),id),items:ordered(id)
   }]));
+  hqMergeLayouts(result,local,remote);
   if(local.masterList||remote.masterList)result.masterList=ordered(null);
   if(hqTasks(result).length!==merged.size)throw Error('Could not match all task locations. Both copies were kept.');
   result.lastModified=new Date().toISOString();
@@ -1320,6 +1379,7 @@ function hqReceive(local,remote,previous){
     }
   }
   if(remote.taskSections)result.taskSections=hqSectionNames(remote.taskSections,local.taskSections);
+  hqMergeLayouts(result,local,remote);
   // Respect archives for newly received weeks without hiding local work.
   for(const key of ['archivedWeeks','deletedWeeks']){
     for(const id of remote[key]||[]){
@@ -1484,6 +1544,7 @@ function hqPartial(local,cloud,previous){
     const names=hqSectionNames(cloud.taskSections,local.taskSections);
     for(const side of sides)side.taskSections=names;
   }
+  for(const side of sides)hqMergeLayouts(side,local,cloud);
   return {device:sides[0],dropbox:sides[1],blocked};
 }
 async function hqIndependent(local,remote,snap,baseRaw,hold,unchanged,base){
@@ -1939,7 +2000,7 @@ function render(weekId) {
   const tl = document.getElementById('taskList');
   if (!tl) return;
   tl.innerHTML = '';
-  hqGrouped(items,tl,item => {
+  hqGrouped(items,tl,weekId,render,item => {
     const li = document.createElement('li');
     li.className = 'task-row';
 
@@ -2995,7 +3056,7 @@ function closeIdeaBank() { document.getElementById('ibOverlay').classList.remove
 // Changing the URL forces the browser to refetch the SW file (the byte-compare
 // alone is not enough on iOS standalone PWAs).
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('service-worker.js?v=59').then(reg => {
+  navigator.serviceWorker.register('service-worker.js?v=60').then(reg => {
     // Force an update check on every load
     reg.update().catch(()=>{});
     // If a new SW is already waiting, tell it to activate now
@@ -3277,16 +3338,69 @@ function hqEditSection(item){
     if(e.key==='Enter'&&!e.isComposing){e.preventDefault();modal.querySelector('[onclick^="mgmtSave"]').click();}
   };
 }
-function hqGrouped(items,host,append){
+function hqGrouped(items,host,week,refresh,append){
   const rows=items.filter(t=>!t.done&&!t.dtl);
   if(!rows.length)return;
-  const names=hqSectionNames(rows.map(hqSection));
+  const names=hqOrderedSections(rows,gs4()?.weeks?.[week]);
   for(const section of ['',...names]){
     const title=document.createElement('li');
     title.className='hq-section-heading';title.dataset.section=section;
-    title.textContent=section||'All';host.append(title);
+    if(section&&names.length>1)hqSectionHandle(host,title,week,names,section,refresh);
+    else title.textContent=section||'All';
+    host.append(title);
     rows.filter(t=>hqSectionKey(hqSection(t))===hqSectionKey(section)).forEach(append);
   }
+}
+function hqSectionHandle(host,title,week,names,section,refresh){
+  const handle=document.createElement('button');
+  handle.type='button';handle.className='hq-section-handle';
+  handle.title='Drag to move this category or use the up and down arrows';
+  handle.setAttribute('aria-label','Move category '+section);
+  handle.setAttribute('aria-keyshortcuts','ArrowUp ArrowDown');
+  handle.textContent=section;
+  title.append(handle);
+  const from=names.indexOf(section),expected=names.map(hqSectionKey);
+  const headings=()=>[...host.querySelectorAll('.hq-section-heading')].slice(1);
+  function move(to,keyboard){
+    if(!hqMoveSection(week,section,to,expected))return;
+    const expanded=[...host.querySelectorAll('.hq-check-toggle[aria-expanded=true]')].map(b=>b.getAttribute('aria-controls'));
+    refresh(week);
+    for(const toggle of host.querySelectorAll('.hq-check-toggle[aria-expanded=false]')){
+      if(expanded.includes(toggle.getAttribute('aria-controls')))toggle.click();
+    }
+    const current=headings()[to]?.querySelector('button');
+    if(current){
+      if(keyboard)current.focus({preventScroll:true});
+      current.scrollIntoView({block:'nearest'});
+    }
+  }
+  handle.onkeydown=e=>{
+    if(e.key!=='ArrowUp'&&e.key!=='ArrowDown')return;
+    e.preventDefault();
+    if(!hqSync.dragging)move(from+(e.key==='ArrowUp'?-1:1),true);
+  };
+  let blocks,source,to;
+  hqBindDrag(host,handle,week,section,{
+    start(){
+      blocks=headings().map(heading=>{
+        const members=[heading];
+        let row=heading.nextElementSibling;
+        while(row?.classList.contains('task-row')){members.push(row);row=row.nextElementSibling;}
+        return members;
+      });
+      source=blocks[from];
+      source.forEach(row=>row.classList.add('hq-group-moving'));
+    },
+    locate(dest){
+      const index=blocks.findIndex(group=>group.includes(dest));
+      to=Math.max(0,index);
+      if(to===from)return;
+      const below=to>from;
+      return {mark:below?blocks[to].at(-1):blocks[to][0],after:below};
+    },
+    end(){source.forEach(row=>row.classList.remove('hq-group-moving'));},
+    drop(){move(to,false);}
+  });
 }
 function hqDrop(week,id,section,target,after){
   if(week!==CW||id===target)return;
@@ -3317,39 +3431,9 @@ function hqWireRow(host,li,week,item,open,refresh){
   };
   li.dataset.task=item.id;li.dataset.section=hqSection(item);
   const handle=li.querySelector('.task-drag-handle');
-  handle.onpointerdown=e=>{
-    if(e.button!==0||!e.isPrimary||hqSync.dragging)return;
-    const pointer=e.pointerId;
-    handle.setPointerCapture(pointer);
-    const scroll=host.closest('.main')||document.scrollingElement;
-    let x=e.clientX,y=e.clientY,frame,mark,after,ghost;
-    function paint(){
-      const bounds=host.getBoundingClientRect();
-      const edge=scroll===document.scrollingElement?{top:0,bottom:innerHeight}:scroll.getBoundingClientRect();
-      const step=y<edge.top+46?-10:y>edge.bottom-46?10:0;
-      if(step&&x>=bounds.left&&x<=bounds.right)scroll.scrollTop+=step;
-      ghost.style.left=Math.max(4,Math.min(x+12,innerWidth-ghost.offsetWidth-4))+'px';
-      ghost.style.top=(y-ghost.offsetHeight-5)+'px';
-      mark?.classList.remove('hq-before','hq-after');
-      mark=null;
-      if(x>=bounds.left&&x<=bounds.right&&y>=bounds.top-12&&y<=bounds.bottom+22){
-        const rows=Array.from(host.children);
-        const dest=rows.find(row=>row.getBoundingClientRect().bottom>y)||rows.at(-1);
-        if(dest&&dest!==li){
-          const rect=dest.getBoundingClientRect();
-          after=!!dest.dataset.task&&y>rect.top+rect.height/2;
-          mark=dest;mark.classList.add(after||!dest.dataset.task?'hq-after':'hq-before');
-        }
-      }
-    }
-    function tick(){paint();frame=requestAnimationFrame(tick);}
-    handle.onpointermove=ev=>{
-      if(ev.pointerId!==pointer)return;
-      x=ev.clientX;y=ev.clientY;
-      if(ghost||Math.hypot(x-e.clientX,y-e.clientY)<5)return;
-      hqSync.dragging=true;
-      ghost=document.createElement('div');ghost.className='hq-moving';ghost.textContent=item.text;
-      document.body.append(ghost);li.classList.add('dragging');
+  hqBindDrag(host,handle,week,item.text,{
+    start(){
+      li.classList.add('dragging');
       const present=new Set([...host.querySelectorAll('.hq-section-heading')].map(el=>hqSectionKey(el.dataset.section)));
       for(const name of hqCatalog(gs4())){
         if(present.has(hqSectionKey(name)))continue;
@@ -3357,25 +3441,81 @@ function hqWireRow(host,li,week,item,open,refresh){
         slot.className='hq-section-heading hq-empty';slot.dataset.section=name;slot.textContent=name;
         host.append(slot);
       }
+    },
+    locate(dest,y){
+      if(dest===li)return;
+      const rect=dest.getBoundingClientRect();
+      return {mark:dest,after:!dest.dataset.task||y>rect.top+rect.height/2};
+    },
+    end(){
+      li.classList.remove('dragging');
+      host.querySelectorAll('.hq-empty').forEach(slot=>slot.remove());
+    },
+    drop({mark,after}){
+      hqDrop(week,item.id,mark.dataset.section,mark.dataset.task,!!mark.dataset.task&&after);
+      refresh(week);
+    }
+  });
+}
+function hqBindDrag(host,handle,week,text,drag){
+  handle.onpointerdown=e=>{
+    if(e.button!==0||!e.isPrimary||hqSync.dragging)return;
+    const pointer=e.pointerId;
+    handle.setPointerCapture(pointer);
+    const scroll=host.closest('.main')||document.scrollingElement;
+    let x=e.clientX,y=e.clientY,frame,slot,ghost;
+    function clear(){
+      slot?.mark.classList.remove('hq-before','hq-after');
+      slot=null;
+    }
+    function paint(){
+      const bounds=host.getBoundingClientRect();
+      const edge=scroll===document.scrollingElement?{top:0,bottom:innerHeight}:scroll.getBoundingClientRect();
+      const step=y<edge.top+46?-10:y>edge.bottom-46?10:0;
+      if(step&&x>=bounds.left&&x<=bounds.right)scroll.scrollTop+=step;
+      ghost.style.left=Math.max(4,Math.min(x+12,innerWidth-ghost.offsetWidth-4))+'px';
+      ghost.style.top=Math.max(0,y-ghost.offsetHeight-5)+'px';
+      clear();
+      if(x<bounds.left||x>bounds.right||y<bounds.top-12||y>bounds.bottom+22)return;
+      const rows=Array.from(host.children);
+      const dest=rows.find(row=>row.getBoundingClientRect().bottom>y)||rows.at(-1);
+      if(!dest)return;
+      slot=drag.locate(dest,y);
+      if(slot)slot.mark.classList.add(slot.after?'hq-after':'hq-before');
+    }
+    function tick(){
+      if(!handle.isConnected||CW!==week){finish();return;}
+      paint();frame=requestAnimationFrame(tick);
+    }
+    handle.onpointermove=ev=>{
+      if(ev.pointerId!==pointer)return;
+      x=ev.clientX;y=ev.clientY;
+      if(ghost||Math.hypot(x-e.clientX,y-e.clientY)<5)return;
+      hqSync.dragging=true;
+      ghost=document.createElement('div');ghost.className='hq-moving';ghost.textContent=text;
+      document.body.append(ghost);
+      drag.start();
       tick();
     };
     const escape=ev=>{if(ev.key==='Escape')finish();};
+    const cancel=()=>finish();
     function finish(ev){
       if(ev&&ev.pointerId!==pointer)return;
-      if(ev?.type==='pointerup'&&ghost){x=ev.clientX;y=ev.clientY;paint();}
+      const drop=ev?.type==='pointerup'&&ghost&&handle.isConnected&&week===CW;
+      if(drop){x=ev.clientX;y=ev.clientY;paint();}
+      const destination=slot;
       cancelAnimationFrame(frame);
       handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=handle.onpointermove=null;
       if(handle.hasPointerCapture(pointer))handle.releasePointerCapture(pointer);
       document.removeEventListener('keydown',escape);
+      window.removeEventListener('blur',cancel);
+      if(!ghost)return;
       hqSync.dragging=false;
-      li.classList.remove('dragging');mark?.classList.remove('hq-before','hq-after');
-      ghost?.remove();host.querySelectorAll('.hq-empty').forEach(slot=>slot.remove());
-      if(ev?.type==='pointerup'&&mark&&li.isConnected&&CW===week){
-        hqDrop(week,item.id,mark.dataset.section,mark.dataset.task,after);
-        refresh(week);
-      }
+      clear();ghost.remove();drag.end();
+      if(drop&&destination)drag.drop(destination);
     }
     document.addEventListener('keydown',escape);
+    window.addEventListener('blur',cancel);
     handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=finish;
   };
 }
