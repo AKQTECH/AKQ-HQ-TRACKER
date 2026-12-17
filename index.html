@@ -498,6 +498,20 @@ body:has(#hqSettings[open]){overflow:hidden}
 #taskList .hq-day-heading{padding-left:22px}
 #hqSettings button:focus-visible{outline:2px solid currentColor;outline-offset:3px}
 #hqSettings button[hidden],#hqSettings details[hidden]{display:none}
+.task-row .task-drag-handle{width:32px;height:40px;margin:-9px -8px -9px -10px;touch-action:none;user-select:none;-webkit-touch-callout:none;color:var(--pink)}
+.task-drag-handle svg{pointer-events:none}
+.hq-task-heading .task-label{cursor:pointer;user-select:none;-webkit-user-select:none;touch-action:manipulation;-webkit-touch-callout:none}
+.hq-task-heading .task-label:focus-visible{outline:2px solid var(--pink);outline-offset:3px}
+.hq-moving{position:fixed;z-index:9000;pointer-events:none;max-width:min(65vw,360px);white-space:nowrap;text-overflow:ellipsis;overflow:hidden;padding:8px 14px;border-radius:9px;background:#c55c6b;color:#f7c6e5;font:700 14px/1.4 'DM Sans',sans-serif}
+.hq-before{box-shadow:inset 0 2px var(--pink)}
+.hq-after{box-shadow:inset 0 -2px var(--pink)}
+.hq-day-heading.hq-empty{padding-top:14px;padding-bottom:14px;opacity:.7}
+#mergeReview{padding:18px 0 0}
+#mergeReview fieldset{min-width:0;border:1px solid #965b6d80;border-radius:10px;margin:12px 0;padding:10px}
+#mergeReview legend{font-weight:700;overflow-wrap:anywhere;max-width:100%}
+#mergeReview label{display:flex;align-items:center;gap:10px;min-height:44px;overflow-wrap:anywhere}
+#mergeReview input{flex:none;accent-color:#965b6d}
+#hqSettings #mergeResult{margin:12px 0 0}
 </style></head>
 <body>
 <dialog id="hqSettings" aria-labelledby="settingsTitle">
@@ -511,9 +525,10 @@ body:has(#hqSettings[open]){overflow:hidden}
    <div class="hq-actions">
     <button id="dbxConnectBtn" onclick="dbxConnect()">Connect Dropbox</button>
     <button id="syncNow" onclick="performDropboxPull()">Sync now</button>
-    <button id="shareWeek" hidden onclick="performDropboxPull('week')">Share week</button>
-    <button id="compare" onclick="performDropboxPull('compare')">Compare &amp; merge</button>
+    <button id="compare" hidden onclick="performDropboxPull('compare')">Review differences</button>
    </div>
+   <p role="status" id="mergeResult" hidden></p>
+   <div id="mergeReview" hidden></div>
   </section>
   <section>
    <h2>Weeks</h2>
@@ -530,14 +545,14 @@ body:has(#hqSettings[open]){overflow:hidden}
    <div id="importSuccess" style="display:none" role="status">Backup restored to this device.</div>
    <details id="replaceOptions">
     <summary>Replace a copy</summary>
-    <p>To keep changes from both devices, use Compare &amp; merge first. Replacing a copy can remove tasks.</p>
+    <p>Changes sync automatically. Replacing a copy can remove tasks.</p>
     <div class="hq-actions">
      <button onclick="performDropboxPull('upload')">Replace Dropbox</button>
      <button onclick="performDropboxPull('download')">Replace this device</button>
     </div>
    </details>
   </section>
-  <footer><span>HQ Mobile AKQ v57</span><button id="dbxDisconnectBtn" onclick="dbxDisconnect()">Disconnect Dropbox</button></footer>
+  <footer><span>HQ Mobile AKQ v58</span><button id="dbxDisconnectBtn" onclick="dbxDisconnect()">Disconnect Dropbox</button></footer>
  </div>
 </dialog>
 
@@ -1068,10 +1083,10 @@ function hqWrite(raw){
 }
 function hqRestore(state){
   const prior=localStorage.getItem(HOLD);
-  localStorage.setItem(HOLD,'true');
+  localStorage.setItem(HOLD,'import');
   clearTimeout(_dbxPushTimer);
   try {state.lastModified=new Date().toISOString();hqWrite(JSON.stringify(state));}
-  catch(e){if(!prior)localStorage.removeItem(HOLD);throw e;}
+  catch(e){if(prior)localStorage.setItem(HOLD,prior);else localStorage.removeItem(HOLD);throw e;}
   hqSync.issue='';hqSync.last=0;hqSync.cloud=null;
   setSyncStatus('idle');scheduleDropboxPush();
 }
@@ -1081,7 +1096,14 @@ function hqIssue(error){
   setSyncStatus('error');
   if(changed)showToast(error.message);
 }
-const same=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
+// Object property order is immaterial. Array order is the task order.
+function same(a,b){
+  if(a===b)return true;
+  if(!a||!b||typeof a!=='object'||typeof b!=='object')return false;
+  if(Array.isArray(a)||Array.isArray(b))return Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&a.every((v,i)=>same(v,b[i]));
+  const keys=Object.keys(a).filter(k=>a[k]!==undefined);
+  return keys.length===Object.keys(b).filter(k=>b[k]!==undefined).length&&keys.every(k=>Object.hasOwn(b,k)&&same(a[k],b[k]));
+}
 const keysOf=(...objects)=>[...new Set(objects.flatMap(o=>Object.keys(o||{})))];
 const record=v=>!!v&&typeof v==='object'&&!Array.isArray(v);
 function hqMerge(base,local,remote,resolve){
@@ -1215,7 +1237,7 @@ function scheduleDropboxPush(){
   _dbxPushTimer=setTimeout(()=>performDropboxPull(),1200);
 }
 function hqEditing(){
-  return !!document.querySelector('.overlay.open,.list-task-editor:not([hidden]),#hqChecklistModal[open],.week-phase-input:focus,.hero-phase-input:focus,#prEditPanel.open');
+  return !!hqSync.dragging||!!document.querySelector('.overlay.open,.list-task-editor:not([hidden]),#hqChecklistModal[open],.week-phase-input:focus,.hero-phase-input:focus,#prEditPanel.open');
 }
 // While an import awaits review, take additions from Dropbox without publishing
 // the restored data. Existing local edits, placements and deletions win here.
@@ -1285,7 +1307,7 @@ function hqReadOnly(local,remote,snap,baseRaw,hold){
   if(!remote)throw Error('No shared Dropbox file found. Restored tasks are still on this device.');
   const matched=hqCovered(remote,local);
   let previous;
-  if(hold==='receiving'&&baseRaw)previous=hqParse(baseRaw);
+  if(hold==='review'&&baseRaw)previous=hqParse(baseRaw);
   const target=matched?snap.raw:JSON.stringify(hqReceive(local,remote,previous));
   const changed=!same(local,hqParse(target));
   if(changed&&hqEditing()){setSyncStatus('editing');return false;}
@@ -1293,7 +1315,7 @@ function hqReadOnly(local,remote,snap,baseRaw,hold){
   try{
     if(baseRaw!==snap.raw)localStorage.setItem(BASE,snap.raw);
     if(matched)localStorage.removeItem(HOLD);
-    else if(hold!=='receiving')localStorage.setItem(HOLD,'receiving');
+    else if(hold!=='review')localStorage.setItem(HOLD,'review');
   }finally{
     if(changed)applyPulledState();
   }
@@ -1302,44 +1324,220 @@ function hqReadOnly(local,remote,snap,baseRaw,hold){
   return matched;
 }
 
-// Share only missing items from the selected week. Never send the restored
-// document, overwrite a cloud edit, resurrect a deletion, or move a task.
-function hqWeekPlan(local,cloud,id){
-  if(!cloud||!local||!id||[local,cloud].some(s=>s.deletedWeeks?.includes(id)||s.archivedWeeks?.includes(id)))return;
-  if(local.customWeeks?.some(w=>w.id===id)&&!cloud.customWeeks?.some(w=>w.id===id))return;
-  const known=new Map(hqTasks(cloud).map(t=>[t.id,t]));
-  const current=new Set((cloud.weeks[id]?.items||[]).map(t=>t.id));
-  const items=(local.weeks[id]?.items||[]).filter(t=>!t.dtl);
-  const add=items.filter(t=>!known.has(t.id)&&!cloud.removedTasks?.[t.id]);
-  const title=local.weekThemes?.[id],old=cloud.weekThemes?.[id];
-  const name=title&&!old&&!cloud.clearedNames?.[id]?title:null;
-  const conflict=!!(title&&title!==old&&!name)||items.some(t=>
-    cloud.removedTasks?.[t.id]||known.has(t.id)&&(!current.has(t.id)||!same(known.get(t.id),t)));
-  return {add,name,conflict};
+// Reconcile each task independently while older copies disagree. Only an
+// agreed record can be edited from either side. Never infer a deletion from
+// absence or use an imported copy as the common ancestor.
+function hqPartial(local,cloud,previous){
+  const sides=[structuredClone(local),structuredClone(cloud)];
+  const index=s=>{
+    const m=new Map();
+    for(const [week,w] of Object.entries(s?.weeks||{}))for(const task of w.items)m.set(task.id,{week,task});
+    for(const task of s?.masterList||[])m.set(task.id,{week:null,task});
+    return m;
+  };
+  const [l,r,b]=[local,cloud,previous].map(index);
+  const hidden=(s,w)=>w!=null&&(s.archivedWeeks?.includes(w)||s.deletedWeeks?.includes(w));
+  const blocked={tasks:[],names:[],ideas:[]};
+  const old=previous?.__hqDifferences;
+  const common=(key,id)=>previous&&!old?.[key]?.includes(id);
+  const items=(s,w)=>w===null?(s.masterList??=[]):(s.weeks[w]??={items:[]}).items;
+  const shared=new Map();
+  for(const id of new Set([...l.keys(),...r.keys()])){
+    const a=l.get(id),z=r.get(id),base=common('tasks',id)&&b.get(id);
+    const row=a||z;
+    if(same(a,z)){shared.set(id,a);continue;}
+    // Only honor an explicit deletion when the surviving record still
+    // equals the last version agreed by both devices.
+    const removed=(a?cloud:local).removedTasks?.[id]===true;
+    if((!a||!z)&&removed&&base&&same(base,row)){
+      const dest=sides[a?0:1],arr=items(dest,row.week);
+      const at=arr.findIndex(t=>t.id===id);
+      if(at>=0)arr.splice(at,1);
+      (dest.removedTasks??={})[id]=true;
+      continue;
+    }
+    if([local,cloud].some(s=>hidden(s,row.week)||s.removedTasks?.[id]||
+       row.week!==null&&!s.weeks[row.week]&&!/^w\d+$/.test(row.week)&&!s.customWeeks?.some(w=>w.id===row.week))){
+      blocked.tasks.push(id);continue;
+    }
+    let choice;
+    if(!a||!z)choice=row;
+    else if(base){
+      let conflict=false;
+      const pick=(v,x,y)=>{
+        if(same(x,y)||same(y,v))return x;
+        if(same(x,v))return y;
+        conflict=true;return x;
+      };
+      const week=pick(base.week,a.week,z.week);
+      const task={};
+      for(const k of keysOf(a.task,z.task)){
+        const value=pick(base.task[k],a.task[k],z.task[k]);
+        if(value!==undefined)task[k]=value;
+      }
+      if(!conflict&&!sides.some(s=>hidden(s,week)))choice={week,task};
+    }
+    if(!choice){blocked.tasks.push(id);continue;}
+    shared.set(id,choice);
+    sides.forEach((s,i)=>{
+      const was=i?z:a;
+      if(same(was,choice))return;
+      if(was){
+        const arr=items(s,was.week),at=arr.findIndex(t=>t.id===id);
+        if(was.week===choice.week){arr[at]=choice.task;return;}
+        arr.splice(at,1);
+      }
+      items(s,choice.week).push(choice.task);
+    });
+  }
+  // Keep the order from the side that moved a task. Never discard additions
+  // from the other side or reorder a week containing unresolved tasks.
+  for(const week of new Set([...shared.values()].map(row=>row.week))){
+    const rows=s=>week===null?s?.masterList||[]:s?.weeks?.[week]?.items||[];
+    const ids=s=>rows(s).map(t=>t.id).filter(id=>shared.get(id)?.week===week);
+    const left=ids(local),right=ids(cloud),prior=ids(previous);
+    if(same(left,right)||sides.some(s=>rows(s).some(t=>!shared.has(t.id))))continue;
+    const changed=a=>!same(a.filter(id=>prior.includes(id)),prior.filter(id=>a.includes(id)));
+    const first=previous&&changed(left)&&!changed(right)?left:right;
+    const order=first.slice();let pos=0;
+    for(const id of first===left?right:left){
+      const at=order.indexOf(id);
+      if(at<0)order.splice(pos++,0,id);else pos=at+1;
+    }
+    if(order.length!==rows(sides[0]).length||order.length!==rows(sides[1]).length)continue;
+    for(const s of sides)items(s,week).splice(0,order.length,...order.map(id=>shared.get(id).task));
+  }
+  for(const id of keysOf(local.weekThemes,cloud.weekThemes)){
+    const a=local.weekThemes?.[id],z=cloud.weekThemes?.[id];
+    if(a===z)continue;
+    const base=common('names',id)&&previous.weekThemes?.[id];
+    if(base&&(a===base&&!z&&cloud.clearedNames?.[id]||z===base&&!a&&local.clearedNames?.[id])){
+      const dest=sides[a?0:1];
+      delete dest.weekThemes[id];
+      (dest.clearedNames??={})[id]=true;
+      continue;
+    }
+    let name;
+    if(!sides.some(s=>hidden(s,id)||s.clearedNames?.[id]&&!(common('names',id)&&previous.clearedNames?.[id]&&!base))){
+      if(!a||!z)name=a||z;
+      else if(base===a||base===z)name=base===a?z:a;
+    }
+    if(!name){blocked.names.push(id);continue;}
+    for(const s of sides){
+      (s.weekThemes??={})[id]=name;
+      if(s.clearedNames?.[id])s.clearedNames[id]=false;
+    }
+  }
+  for(const id of new Set([...(local.ideas||[]),...(cloud.ideas||[])].map(x=>x.id))){
+    const idea=s=>s?.ideas?.find(x=>x.id===id);
+    const a=idea(local),z=idea(cloud),base=common('ideas',id)&&idea(previous);
+    if(same(a,z))continue;
+    const value=!a||!z?a||z:same(base,a)?z:same(base,z)?a:null;
+    if(!value||sides.some(s=>s.removedIdeas?.[id])){blocked.ideas.push(id);continue;}
+    for(const s of sides){
+      const arr=s.ideas??=[],i=arr.findIndex(x=>x.id===id);
+      if(i<0)arr.push(value);else arr[i]=value;
+    }
+  }
+  return {device:sides[0],dropbox:sides[1],blocked};
 }
-async function hqShareWeek(local,remote,snap,baseRaw,hold,id,unchanged){
-  if(!hold||id!==CW||!remote)throw Error('Check Dropbox and review the selected week again.');
-  const plan=hqWeekPlan(local,remote,id);
-  if(!plan||(!plan.add.length&&!plan.name))return hqReadOnly(local,remote,snap,baseRaw,hold);
-  const label=getWeek(id)?.label||'this week';
-  const changes=[plan.add.length&&plan.add.length+' missing task'+(plan.add.length===1?'':'s'),plan.name&&'the week name'].filter(Boolean);
-  if(!confirm('Add '+changes.join(' and ')+' for '+label+' to Dropbox? Existing tasks and other weeks will stay unchanged.'+(plan.conflict?' Conflicting edits will still need review.':'')))return false;
-  if(!unchanged()||id!==CW||hqEditing())return false;
-  const next=structuredClone(remote);
-  if(plan.add.length)(next.weeks[id]??={items:[]}).items.push(...plan.add);
-  if(plan.name)next.weekThemes={...next.weekThemes,[id]:plan.name};
-  next.lastModified=new Date().toISOString();
-  const raw=JSON.stringify(next);
-  hqParse(raw);
-  await DBX.commitSnapshot(raw,snap);
+async function hqIndependent(local,remote,snap,baseRaw,hold,unchanged,base){
+  if(!remote)throw Error('Shared file unavailable. Your tasks are safe on this device. Check the connected account.');
+  if(hqEditing()){setSyncStatus('editing');return false;}
+  const previous=hold==='partial'&&baseRaw?hqParse(baseRaw):base;
+  const {device,dropbox,blocked}=hqPartial(local,remote,previous);
+  const conflicts=Object.values(blocked).flat().length;
+  const changed=!same(dropbox,remote);
+  if(changed)dropbox.lastModified=new Date().toISOString();
+  const raw=changed?JSON.stringify(dropbox):snap.raw;
+  const full=!conflicts&&hqMatch(device,dropbox);
+  if(!hqGuard(local,device)||!hqGuard(remote,dropbox))throw Error('A sync change could hide tasks. Both copies were kept.');
+  const target=full?raw:JSON.stringify(device);
+  hqParse(target);hqParse(raw);
   if(!unchanged()){hqSync.again=true;return false;}
-  hqSync.cloud=next;
-  hqReadOnly(local,next,{raw},baseRaw,hold);
-  return true;
+  if(changed)await DBX.commitSnapshot(raw,snap);
+  if(!unchanged()||hqEditing()){hqSync.again=true;return false;}
+  const refresh=!same(local,hqParse(target));
+  if(!full&&hold!=='partial')localStorage.setItem(HOLD,'reconciling');
+  try{
+    hqWrite(target);
+    const agreed=full?raw:JSON.stringify({...dropbox,__hqDifferences:blocked});
+    if(agreed!==baseRaw)localStorage.setItem(BASE,agreed);
+    if(full)localStorage.removeItem(HOLD);
+    else if(hold!=='partial')localStorage.setItem(HOLD,'partial');
+  }finally{if(refresh)applyPulledState();}
+  hqSync.cloud=dropbox;hqSync.issue='';hqSync.last=Date.now();hqSync.conflict=!!conflicts;
+  setSyncStatus('idle');
+  return full||!conflicts;
 }
-
+function hqNotice(text){
+  const box=document.getElementById?.('mergeResult');
+  if(box){box.textContent=text;box.hidden=!text;}
+}
+function hqCompare(base,local,remote){
+  const panel=document.getElementById?.('mergeReview');
+  if(!panel){
+    const merged=hqMerge(base,local,remote,hqReview);
+    return confirm('Sync '+hqTasks(merged).length+' tasks?')?merged:null;
+  }
+  const differences=[];
+  const build=choices=>{
+    let i=0;
+    return hqMerge(base,local,remote,(label,a,b)=>{
+      if(!choices)differences.push({label,a,b});
+      return choices?.[i++]==='cloud'?b:a;
+    });
+  };
+  const preview=build();
+  if(!differences.length&&hqMatch(local,remote))return remote;
+  const settings=document.getElementById('hqSettings');
+  if(!settings.open)return null;
+  panel.replaceChildren();panel.hidden=false;
+  document.getElementById('dbxSyncMsg').textContent='Review the differences below.';
+  const add=(parent,tag,text)=>{
+    const el=document.createElement(tag);el.textContent=text;parent.append(el);return el;
+  };
+  const fields=[];
+  const fmt=v=>v===undefined?'Removed':v===null?'The List':typeof v==='object'?(v.task?.text||v.text||JSON.stringify(v)):String(v);
+  add(panel,'h2',differences.length?'Choose which edits to keep':'Review sync');
+  for(const {label,a,b} of differences){
+    const field=add(panel,'fieldset','');
+    add(field,'legend',label.replace(/^week name /,'').replace(/\bw(\d+)\b/g,'Week $1'));
+    const inputs=[];
+    for(const [key,value] of [['device',a],['cloud',b]]){
+      const line=add(field,'label','');
+      const input=add(line,'input','');input.type='radio';input.name='choice'+fields.length;input.value=key;
+      add(line,'span',(key==='device'?'This device':'Dropbox')+' · '+fmt(value));
+      inputs.push(input);
+    }
+    fields.push(inputs);
+  }
+  const summary=add(panel,'p',''),actions=add(panel,'div','');actions.className='hq-actions';
+  const save=add(actions,'button','Apply changes'),cancel=add(actions,'button','Cancel');
+  let selected;
+  panel.onchange=()=>{
+    const choices=fields.map(pair=>pair.find(i=>i.checked)?.value);
+    save.disabled=choices.includes(undefined);
+    selected=save.disabled?null:fields.length?build(choices):preview;
+    if(!selected){summary.textContent='Choose one option for each difference. Other tasks sync automatically.';return;}
+    const missing=s=>hqTasks(s).filter(t=>!hqTasks(selected).some(other=>other.id===t.id)).length;
+    const removed=missing(local)+missing(remote);
+    const count=s=>(s.weeks[CW]?.items||[]).filter(t=>!t.dtl).length;
+    summary.textContent=(getWeek(CW)?.label||'This week')+' · '+count(local)+' on this device · '+count(remote)+' in Dropbox · '+count(selected)+' after sync. '+hqTasks(selected).length+' tasks across HQ.'+(removed?' This choice removes '+removed+' task(s).':'');
+  };
+  panel.onchange();panel.scrollIntoView({block:'nearest'});
+  return new Promise(resolve=>{
+    const finish=value=>{
+      settings.removeEventListener('close',close);
+      panel.hidden=true;panel.replaceChildren();panel.onchange=null;resolve(value);
+    };
+    const close=()=>finish(null);
+    settings.addEventListener('close',close);
+    cancel.onclick=close;save.onclick=()=>finish(selected);
+  });
+}
 async function hqExchange(mode){
-  const selected=mode==='week'?CW:null;
+  if(!['auto','compare','upload','download'].includes(mode))return false;
   const review=mode!=='auto';
   const before=localStorage.getItem(KEY4), baseRaw=localStorage.getItem(BASE);
   const local=hqParse(before);
@@ -1356,9 +1554,14 @@ async function hqExchange(mode){
     catch(e){if(mode!=='upload'||!hqTasks(local).length)throw e;}
   }
   hqSync.cloud=remote;
-  if(mode==='week')return hqShareWeek(local,remote,snap,baseRaw,hold,selected,unchanged);
-  if(hold&&!review)return hqReadOnly(local,remote,snap,baseRaw,hold);
-  if(!review&&remote&&!hqTasks(remote).length&&hqTasks(local).length&&base&&hqTasks(base).length&&hqTasks(local).some(t=>!remote.removedTasks?.[t.id]))throw Error('Dropbox is unexpectedly empty. Review your copies in Settings.');
+  if(hold&&!review){
+    if(hold==='import'||hold==='review'||remote&&hqCovered(remote,local))return hqReadOnly(local,remote,snap,baseRaw,hold);
+    return hqIndependent(local,remote,snap,baseRaw,hold,unchanged);
+  }
+  if(!review&&remote&&!hqTasks(remote).length&&hqTasks(local).length&&base&&hqTasks(base).length&&hqTasks(local).some(t=>!remote.removedTasks?.[t.id])){
+    hqSync.conflict=true;
+    throw Error('Dropbox is unexpectedly empty. Your tasks are still on this device.');
+  }
   if(mode==='upload'){
     if(!hqTasks(local).length && remote && hqTasks(remote).length)throw Error('An empty copy cannot replace your Dropbox tasks.');
     if(!confirm('Replace Dropbox with '+hqTasks(local).length+' tasks from this device? '+(remote?hqMissing(remote,local)+' Dropbox tasks would be removed. ':'')+'The previous file will be backed up first.'))return false;
@@ -1372,13 +1575,23 @@ async function hqExchange(mode){
   }else if(before===snap.raw||hqMatch(local,remote)||hqMatch(local,{weeks:{}})){
     target=snap.raw;
   }else if(mode==='compare'){
-    const combined=hqMerge(base,local,remote,hqReview);
-    if(!confirm('Combine both copies into '+hqTasks(combined).length+' tasks? Dropbox will keep a dated backup before replacement.'))return false;
+    const combined=await hqCompare(base,local,remote);
+    if(!combined){hqNotice('Review cancelled. Your copies were kept.');return false;}
+    if(!unchanged())throw Error('Tasks changed during review. Check the latest differences.');
+    if(!hqMatch(combined,remote)){
+      const fresh=await DBX.readSnapshot();
+      if(fresh.rev!==snap.rev||fresh.raw!==snap.raw)throw Error('Dropbox changed during review. Check the latest differences.');
+    }
     target=hqMatch(combined,remote)?snap.raw:JSON.stringify(combined);
   }else if(before===baseRaw && hqGuard(local,remote)){
     target=snap.raw;
   }else if(baseRaw!==snap.raw||!hqGuard(remote,local)){
-    const combined=hqMerge(base,local,remote,null);
+    let combined;
+    try{combined=hqMerge(base,local,remote,null);}
+    catch(e){
+      if(!hqSync.conflict)throw e;
+      return hqIndependent(local,remote,snap,baseRaw,hold,unchanged,base);
+    }
     target=hqMatch(combined,remote)?snap.raw:hqMatch(combined,local)?before:JSON.stringify(combined);
 
   }
@@ -1386,7 +1599,7 @@ async function hqExchange(mode){
   if(target!==before&&hqEditing()){setSyncStatus('editing');return false;}
   const next=hqParse(target);
   if(!review&&remote&&(!hqGuard(local,next)||!hqGuard(remote,next))){
-    hqSync.conflict=true;throw Error('Review changes to hidden weeks or missing tasks in Settings.');
+    return hqIndependent(local,remote,snap,baseRaw,hold,unchanged,base);
   }
   if(target!==snap.raw){
     await DBX.commitSnapshot(target,snap);
@@ -1404,6 +1617,7 @@ async function hqExchange(mode){
     throw Error('Tasks saved, but there is too little space for sync. HQ will retry.');
   }
   if(review)localStorage.removeItem(HOLD);
+  if(mode==='compare')hqNotice((before===target&&target===snap.raw?'Already in sync. ':'Sync complete. ')+hqTasks(next).length+' tasks across HQ.');
   hqSync.cloud=next;
   hqSync.issue='';hqSync.conflict=false;hqSync.last=Date.now();
   if(target!==before)applyPulledState();
@@ -1412,7 +1626,12 @@ async function hqExchange(mode){
 }
 async function performDropboxPull(mode='auto'){
   if(!DBX.isConnected())return false;
-  if(hqSync.busy){hqSync.again=true;return false;}
+  if(hqSync.busy){
+    if(mode==='compare'){hqSync.reviewQueued=true;hqNotice('Checking the latest changes…');}
+    else hqSync.again=true;
+    return false;
+  }
+  if(mode!=='auto')hqNotice('');
   clearTimeout(_dbxPushTimer);
   hqSync.busy=true;
   if(!hqSync.last||mode!=='auto')setSyncStatus('syncing');
@@ -1421,13 +1640,17 @@ async function performDropboxPull(mode='auto'){
     const run=()=>hqExchange(mode);
     return await (navigator.locks?navigator.locks.request('hq-dropbox-v56',run):run());
   }catch(e){
+    if(mode==='compare')hqNotice('Review could not finish. '+e.message);
     if(e.name==='TypeError'||e.name==='AbortError'||e.name==='TimeoutError')hqIssue(Error('Dropbox unavailable. Saved edits stay on this device until the next sync.'));
     else hqIssue(e);
     return false;
   }finally{
     hqSync.busy=false;
     if(mode!=='auto'||document.getElementById?.('hqSettings')?.open)setSyncStatus('idle');
-    if(hqSync.again){hqSync.again=false;scheduleDropboxPush();}
+    if(hqSync.reviewQueued){
+      hqSync.reviewQueued=false;
+      if(document.getElementById?.('hqSettings')?.open)performDropboxPull('compare');
+    }else if(hqSync.again){hqSync.again=false;scheduleDropboxPush();}
   }
 }
 function hqMigrateExtras(){
@@ -1450,7 +1673,7 @@ function hqStart(){
   window.addEventListener('online',()=>performDropboxPull());
   window.addEventListener('pageshow',e=>{if(e.persisted)performDropboxPull();});
   window.addEventListener('storage',e=>{if(e.key===KEY4&&!hqEditing())applyPulledState();});
-  setInterval(()=>{if(!document.hidden&&!hqSync.busy)performDropboxPull();},10000);
+  setInterval(()=>{if(!document.hidden&&!hqSync.busy&&!hqSync.dragging)performDropboxPull();},10000);
 }
 
 var hqChecklistEdit = null;
@@ -1610,7 +1833,7 @@ function setItemNote(weekId, itemId, note) {
 }
 
 // ─── GLOBALS ──────────────────────────────────────────────────────────────────
-let CW = null, EI = 0, MI = null, MGMT_ID = null, _dragId = null;
+let CW = null, EI = 0, MI = null, MGMT_ID = null;
 function getWeek(id) { return AW.find(w => w.id === id); }
 
 function autoWeekId() {
@@ -1677,7 +1900,7 @@ function render(weekId) {
   hqGrouped(items,tl,item => {
     const li = document.createElement('li');
     li.className = 'task-row';
-    li.setAttribute('draggable', 'true');
+
 
     const noteHTML = item.note ? `<div class="task-saved-note">${esc(item.note)}</div>` : '';
     let carryHTML = hasNextWeek ? `<button class="task-carry-btn" onclick="handleCarry('${esc(item.id)}',event)">→</button>` : '';
@@ -1691,41 +1914,11 @@ function render(weekId) {
       </div>
       <div class="task-actions">
         ${carryHTML}
-        <button class="task-mgmt-btn" aria-label="Edit task" onclick="openTaskMgmt('${esc(item.id)}',event)">⋯</button>
       </div>`;
 
     hqMountChecklist(li.querySelector('.task-body'),li.querySelector('.task-label'),item,weekId);
 
-    li.addEventListener('dragstart', e => {
-      _dragId = item.id;
-      e.dataTransfer.effectAllowed = 'move';
-      setTimeout(() => li.classList.add('dragging'), 0);
-    });
-    li.addEventListener('dragend', () => {
-      li.classList.remove('dragging');
-      document.querySelectorAll('#taskList .drag-over').forEach(el => el.classList.remove('drag-over'));
-      _dragId = null;
-    });
-    li.addEventListener('dragover', e => {
-      e.preventDefault();
-      if (_dragId && _dragId !== item.id) li.classList.add('drag-over');
-    });
-    li.addEventListener('dragleave', () => li.classList.remove('drag-over'));
-    li.addEventListener('drop', e => {
-      e.preventDefault();
-      li.classList.remove('drag-over');
-      if (!_dragId || _dragId === item.id) return;
-      const its = getItems(weekId);
-      const fi = its.findIndex(it => it.id === _dragId);
-      const ti = its.findIndex(it => it.id === item.id);
-      if (fi < 0 || ti < 0) return;
-      const [moved] = its.splice(fi, 1);
-      if(item.day)moved.day=item.day;else delete moved.day;
-      its.splice(ti, 0, moved);
-      saveItems(weekId, its);
-      render(weekId);
-    });
-
+    hqWireRow(tl,li,weekId,item,openTaskMgmt,render);
     tl.appendChild(li);
   });
 
@@ -2745,7 +2938,7 @@ function closeIdeaBank() { document.getElementById('ibOverlay').classList.remove
 // Changing the URL forces the browser to refetch the SW file (the byte-compare
 // alone is not enough on iOS standalone PWAs).
 if ('serviceWorker' in navigator) {
-  navigator.serviceWorker.register('service-worker.js?v=57').then(reg => {
+  navigator.serviceWorker.register('service-worker.js?v=58').then(reg => {
     // Force an update check on every load
     reg.update().catch(()=>{});
     // If a new SW is already waiting, tell it to activate now
@@ -2928,7 +3121,7 @@ function applyPulledState() {
 
 function hqExport(){exportData();}
 function openSyncSettings(){
-  updateSyncUI();
+  hqNotice('');updateSyncUI();
   setSyncStatus(hqSync.busy?'syncing':'idle');
   document.getElementById('hqSettings').showModal();
 }
@@ -2943,22 +3136,18 @@ function setSyncStatus(status){
   const local=gs4(),cloud=hqSync.cloud;
   info.hidden=!connected||!cloud||!local||!CW;
   info.textContent=info.hidden?'':(getWeek(CW)?.label||'This week')+' · '+count(local)+' on this device · '+count(cloud)+' in Dropbox';
-  document.getElementById('syncNow').textContent=pending?'Check Dropbox':'Sync now';
-  const plan=pending&&connected&&hqWeekPlan(local,cloud,CW);
-  const share=document.getElementById('shareWeek');
-  share.hidden=!(plan&&(plan.add.length||plan.name));
-  share.textContent='Share '+(getWeek(CW)?.label||'this week');
-  share.disabled=status==='syncing';
-  const guidance=!share.hidden?'Choose '+share.textContent+' to send just the missing tasks or name to Dropbox. ':
-    plan?.conflict?'Some week details differ. ':'';
-  const dirty=localStorage.getItem(KEY4)!==localStorage.getItem(BASE);
+  const review=document.getElementById('compare');
+  review.hidden=!connected||!(hqSync.conflict||pending==='import'||pending==='review');
+  const waiting=pending==='import'||pending==='review';
+  const empty=!info.hidden&&!count(local)&&!count(cloud);
   msg.textContent=status==='syncing'?'Checking Dropbox…':hqSync.issue||
     (!connected?'Changes stay on this device until you connect.':
       status==='editing'?'Finish editing to update this screen.':
-      pending?guidance+'Downloads are on. Use Compare & merge to resume full sync after a restore.':
-      dirty?'Changes waiting to sync.':text);
-  document.getElementById('syncNow').disabled=status==='syncing';
-  for(const button of document.querySelectorAll('#compare,#replaceOptions button,#dbxDisconnectBtn'))button.disabled=status==='syncing';
+      waiting?'Review your imported changes before uploading them.':
+      hqSync.conflict?'Different edits are protected. Other tasks sync automatically.':
+      empty?'No tasks for this week yet. HQ checks for updates automatically.':
+      !pending&&localStorage.getItem(KEY4)!==localStorage.getItem(BASE)?'Changes waiting to sync.':text);
+  for(const button of document.querySelectorAll('#syncNow,#compare,#replaceOptions button,#dbxDisconnectBtn'))button.disabled=status==='syncing';
   document.getElementById('hqArchive').textContent='Archived weeks ('+(gs4()?.archivedWeeks||[]).length+')';
 }
 function updateSyncUI(){
@@ -2984,15 +3173,105 @@ function hqDayPicker(id,value=''){
 }
 function hqGrouped(items,host,append){
   const rows=items.filter(t=>!t.done&&!t.dtl);
-  if(!rows.some(hqDayValue)){rows.forEach(append);return;}
-  for(const day of DAYS){
+  if(!rows.length)return;
+  for(const day of ['',...DAYS]){
     const group=rows.filter(t=>hqDayValue(t)===day);
-    if(!group.length)continue;
-    const title=document.createElement('li');title.className='hq-day-heading';
-    title.textContent=day;host.append(title);
+    if(day&&!group.length)continue;
+    const title=document.createElement('li');
+    title.className='hq-day-heading';title.dataset.day=day;
+    title.textContent=day||'All';host.append(title);
     group.forEach(append);
   }
-  rows.filter(t=>!hqDayValue(t)).forEach(append);
+}
+function hqDrop(week,id,day,target,after){
+  if(week!==CW||day&&!DAYS.includes(day)||id===target)return;
+  const items=getItems(week);
+  const index=items.findIndex(t=>t.id===id&&!t.done&&!t.dtl);
+  if(index<0)return;
+  const [moved]=items.splice(index,1);
+  let at=items.findIndex(t=>!t.done&&!t.dtl&&hqDayValue(t)===day&&(!target||t.id===target));
+  if(at<0&&target)return;
+  if(day)moved.day=day;else delete moved.day;
+  items.splice(at<0?items.length:at+Number(after),0,moved);
+  saveItems(week,items);
+}
+function hqWireRow(host,li,week,item,open,refresh){
+  const label=li.querySelector('.task-label');
+  label.setAttribute('role','button');label.tabIndex=0;
+  label.title='Double-click to edit task';
+  label.ondblclick=e=>open(item.id,e);
+  label.onkeydown=e=>{
+    if(e.key==='Enter'||e.key===' '){e.preventDefault();open(item.id,e);}
+  };
+  let lastTap=0;
+  label.onclick=e=>{
+    if(e.pointerType!=='touch'&&!matchMedia('(pointer:coarse)').matches)return;
+    const now=Date.now();
+    if(now-lastTap<450){lastTap=0;open(item.id,e);}else lastTap=now;
+  };
+  li.dataset.task=item.id;li.dataset.day=hqDayValue(item);
+  const handle=li.querySelector('.task-drag-handle');
+  handle.onpointerdown=e=>{
+    if(e.button!==0||!e.isPrimary||hqSync.dragging)return;
+    const pointer=e.pointerId;
+    handle.setPointerCapture(pointer);
+    const scroll=host.closest('.main')||document.scrollingElement;
+    let x=e.clientX,y=e.clientY,frame,mark,after,ghost;
+    function paint(){
+      const bounds=host.getBoundingClientRect();
+      const edge=scroll===document.scrollingElement?{top:0,bottom:innerHeight}:scroll.getBoundingClientRect();
+      const step=y<edge.top+46?-10:y>edge.bottom-46?10:0;
+      if(step&&x>=bounds.left&&x<=bounds.right)scroll.scrollTop+=step;
+      ghost.style.left=Math.max(4,Math.min(x+12,innerWidth-ghost.offsetWidth-4))+'px';
+      ghost.style.top=(y-ghost.offsetHeight-5)+'px';
+      mark?.classList.remove('hq-before','hq-after');
+      mark=null;
+      if(x>=bounds.left&&x<=bounds.right&&y>=bounds.top-12&&y<=bounds.bottom+22){
+        const rows=Array.from(host.children);
+        const dest=rows.find(row=>row.getBoundingClientRect().bottom>y)||rows.at(-1);
+        if(dest&&dest!==li){
+          const rect=dest.getBoundingClientRect();
+          after=!!dest.dataset.task&&y>rect.top+rect.height/2;
+          mark=dest;mark.classList.add(after||!dest.dataset.task?'hq-after':'hq-before');
+        }
+      }
+    }
+    function tick(){paint();frame=requestAnimationFrame(tick);}
+    handle.onpointermove=ev=>{
+      if(ev.pointerId!==pointer)return;
+      x=ev.clientX;y=ev.clientY;
+      if(ghost||Math.hypot(x-e.clientX,y-e.clientY)<5)return;
+      hqSync.dragging=true;
+      ghost=document.createElement('div');ghost.className='hq-moving';ghost.textContent=item.text;
+      document.body.append(ghost);li.classList.add('dragging');
+      for(const day of DAYS){
+        if(host.querySelector('.hq-day-heading[data-day="'+day+'"]'))continue;
+        const slot=document.createElement('li');
+        slot.className='hq-day-heading hq-empty';slot.dataset.day=day;slot.textContent=day;
+        const next=[...host.querySelectorAll('.hq-day-heading')].find(h=>DAYS.indexOf(h.dataset.day)>DAYS.indexOf(day));
+        host.insertBefore(slot,next||null);
+      }
+      tick();
+    };
+    const escape=ev=>{if(ev.key==='Escape')finish();};
+    function finish(ev){
+      if(ev&&ev.pointerId!==pointer)return;
+      if(ev?.type==='pointerup'&&ghost){x=ev.clientX;y=ev.clientY;paint();}
+      cancelAnimationFrame(frame);
+      handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=handle.onpointermove=null;
+      if(handle.hasPointerCapture(pointer))handle.releasePointerCapture(pointer);
+      document.removeEventListener('keydown',escape);
+      hqSync.dragging=false;
+      li.classList.remove('dragging');mark?.classList.remove('hq-before','hq-after');
+      ghost?.remove();host.querySelectorAll('.hq-empty').forEach(slot=>slot.remove());
+      if(ev?.type==='pointerup'&&mark&&li.isConnected&&CW===week){
+        hqDrop(week,item.id,mark.dataset.day,mark.dataset.task,after);
+        refresh(week);
+      }
+    }
+    document.addEventListener('keydown',escape);
+    handle.onpointerup=handle.onpointercancel=handle.onlostpointercapture=finish;
+  };
 }
 function hqShift(week,id,delta){
   const items=getItems(week),i=items.findIndex(t=>t.id===id);
